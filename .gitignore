@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.png
+config.json
+*.cookie*
+data/
+dist/
+build/
+update.zip
+update-stage/
