@@ -119,7 +119,10 @@ namespace Bloxstrap.Kitty
             Topmost = true;
             ShowInTaskbar = false;
             WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.CanResizeWithGrip;
+            ResizeMode = ResizeMode.CanResize;
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0xff, 0x8f, 0xab));
+            BorderThickness = new Thickness(1);
+            _web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x08, 0x08, 0x0a);
             Background = new SolidColorBrush(Color.FromRgb(0x0d, 0x0d, 0x10));
 
             var grid = new Grid();

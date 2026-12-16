@@ -208,10 +208,10 @@
     });
     try {
       let lastError = null;
-      for (const withMeta of [true, false]) {
+      for (const withMeta of [true, false, null]) {
         try {
           for (let poll = 0; poll < 10; poll++) {
-            const res = await authFetch("https://avatar.roblox.com/v1/avatar/render", {method: "POST", body: JSON.stringify(payload(withMeta))});
+            const res = await authFetch("https://avatar.roblox.com/v1/avatar/render", {method: "POST", body: JSON.stringify(withMeta === null ? {avatarDefinition: payload(false).avatarDefinition} : payload(withMeta))});
             if (seq !== sbPreviewSeq) return;
             if (!res.ok) throw new Error("render " + res.status);
             const data = await res.json();
@@ -234,7 +234,7 @@
       throw lastError || new Error("render failed");
     } catch (e) {
       if (seq !== sbPreviewSeq) return;
-      state.textContent = /401|403/.test(String(e && e.message)) ? "log in on roblox for preview" : "preview could not render";
+      state.textContent = /401|403/.test(String(e && e.message)) ? "log in on roblox for preview" : "preview could not render " + String(e && e.message || "");
     }
   }
   function queuePreview() {

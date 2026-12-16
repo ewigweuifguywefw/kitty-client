@@ -5,7 +5,7 @@ function host(type,data){return new Promise(res=>{
  if(!kittyWebview){res(null);return;}
  const id=++seq;pending[id]=res;
  kittyWebview.postMessage(Object.assign({id,type},data||{}));
- setTimeout(()=>{if(pending[id]){delete pending[id];res(null);}},8000);
+ setTimeout(()=>{if(pending[id]){delete pending[id];res(null);}},type==='fetch'?45000:8000);
 });}
 if(kittyWebview){
  kittyWebview.addEventListener('message',e=>{
