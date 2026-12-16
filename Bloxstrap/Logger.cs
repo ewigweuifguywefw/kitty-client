@@ -20,7 +20,7 @@
 
             string directory = useTempDir ? Path.Combine(Paths.TempLogs) : Path.Combine(Paths.Base, "Logs");
             string timestamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
-            string filename = $"{App.ProjectName}_{timestamp}.log";
+            string filename = $"{App.ProjectName}_{timestamp}_{Process.GetCurrentProcess().Id}.log";
             string location = Path.Combine(directory, filename);
 
             WriteLine(LOG_IDENT, $"Initializing at {location}");

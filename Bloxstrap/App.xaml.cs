@@ -21,7 +21,7 @@ namespace Bloxstrap
 #endif
         public const string ProjectOwner = "bless";
         public const string ProjectRepository = "ewigweuifguywefw/kitty-client";
-        public const long KittyBuildStamp = 2026121647;
+        public const long KittyBuildStamp = 2026121648;
 
         public const string RobloxPlayerAppName = "RobloxPlayerBeta";
         public const string RobloxStudioAppName = "RobloxStudioBeta";
@@ -245,7 +245,17 @@ namespace Bloxstrap
                 Kitty.KittyMultiInstance.Hold();
                 return;
             }
-            try { Kitty.KittyLoading.Show(); } catch { }
+            AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            {
+                try {
+                    string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kitty");
+                    Directory.CreateDirectory(dir);
+                    File.AppendAllText(Path.Combine(dir, "crash.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {args.ExceptionObject}\n");
+                } catch { }
+            };
+            bool quietLaunch = e.Args.Any(a => a.Contains("quiet") || a.Contains("watcher") || a.Contains("background") || a.Contains("upgrade") || a.Contains("uninstall"));
+            if (!quietLaunch)
+                try { Kitty.KittyLoading.Show(); } catch { }
             Locale.Initialize();
             try { Kitty.KittyOverlay.SetEnabled(true); } catch { }
             Task.Run(() =>
@@ -388,10 +398,7 @@ namespace Bloxstrap
                 Logger.Initialize(LaunchSettings.UninstallFlag.Active);
 
                 if (!Logger.Initialized && !Logger.NoWriteMode)
-                {
-                    Logger.WriteLine(LOG_IDENT, "Possible duplicate launch detected, terminating.");
-                    Terminate();
-                }
+                    Logger.WriteLine(LOG_IDENT, "Logger not initialized, continuing launch.");
 
                 Settings.Load();
                 try { if (Settings.Prop.MultiInstance) Kitty.KittyMultiInstance.Start(); } catch { }

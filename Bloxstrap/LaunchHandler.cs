@@ -205,7 +205,7 @@ namespace Bloxstrap
         {
             const string LOG_IDENT = "LaunchHandler::LaunchSettings";
 
-            using var interlock = new InterProcessLock("Settings");
+            using var interlock = new InterProcessLock("Settings", TimeSpan.FromSeconds(3));
 
             if (interlock.IsAcquired)
             {
@@ -222,10 +222,15 @@ namespace Bloxstrap
 
                 var process = Utilities.GetProcessesSafe().Where(x => x.MainWindowTitle == Strings.Menu_Title).FirstOrDefault();
 
-                if (process is not null)
+                if (process is not null && process.MainWindowHandle != IntPtr.Zero)
+                {
                     PInvoke.SetForegroundWindow((HWND)process.MainWindowHandle);
+                    App.Terminate();
+                    return;
+                }
 
-                App.Terminate();
+                var window = new UI.Elements.Settings.MainWindow(false);
+                window.ShowDialog();
             }
         }
 

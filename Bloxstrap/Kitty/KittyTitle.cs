@@ -81,8 +81,10 @@ namespace Bloxstrap.Kitty
 
         public static void Start()
         {
-            bool owner = true;
-            _ownerMutex ??= new Mutex(true, "kitty-title-owner", out owner);
+            _ownerMutex ??= new Mutex(false, "kitty-title-owner");
+            bool owner;
+            try { owner = _ownerMutex.WaitOne(0); }
+            catch (AbandonedMutexException) { owner = true; }
             if (!owner) return;
             _timer ??= new Timer(_ => Apply(), null, 300, 2500);
         }

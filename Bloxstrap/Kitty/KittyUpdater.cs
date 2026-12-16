@@ -184,7 +184,7 @@ namespace Bloxstrap.Kitty
 
                 App.Settings.Save();
 
-                new InterProcessLock("AutoUpdater");
+                using var updateLock = new InterProcessLock("AutoUpdater");
             
                 var started = Process.Start(startInfo);
                 if (started == null)

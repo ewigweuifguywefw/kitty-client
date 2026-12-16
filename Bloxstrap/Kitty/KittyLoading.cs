@@ -34,6 +34,9 @@ namespace Bloxstrap.Kitty
                 grid.Children.Add(logo); grid.Children.Add(stack);
                 _window = new Window { Title = "kitty", Width = 420, Height = 160, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, WindowStartupLocation = WindowStartupLocation.CenterScreen, Topmost = true, ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize, Content = new Border { CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Color.FromRgb(0x0a, 0x0a, 0x0c)), BorderBrush = new SolidColorBrush(Color.FromRgb(0x3a, 0x2a, 0x31)), BorderThickness = new Thickness(1), Child = grid } };
                 _window.Show();
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+                timer.Tick += (_, _) => { timer.Stop(); Close(); };
+                timer.Start();
             } catch { }
         }
         public static void Close() { try { _window?.Close(); } catch { } _window = null; }

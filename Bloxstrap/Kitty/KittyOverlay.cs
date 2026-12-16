@@ -53,8 +53,10 @@ namespace Bloxstrap.Kitty
         {
             if (enabled && _hook == IntPtr.Zero)
             {
-                bool owner = true;
-                _ownerMutex ??= new Mutex(true, "kitty-overlay-owner", out owner);
+                _ownerMutex ??= new Mutex(false, "kitty-overlay-owner");
+                bool owner;
+                try { owner = _ownerMutex.WaitOne(0); }
+                catch (AbandonedMutexException) { owner = true; }
                 if (!owner) { Enabled = false; return; }
                 _proc = HookCallback;
                 _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);

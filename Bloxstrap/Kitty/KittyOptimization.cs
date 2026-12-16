@@ -251,8 +251,10 @@ namespace Bloxstrap.Kitty
         {
             if (_watcherStarted)
                 return;
-            bool owner = true;
-            _ownerMutex ??= new Mutex(true, "kitty-optimization-owner", out owner);
+            _ownerMutex ??= new Mutex(false, "kitty-optimization-owner");
+            bool owner;
+            try { owner = _ownerMutex.WaitOne(0); }
+            catch (AbandonedMutexException) { owner = true; }
             if (!owner) return;
             _watcherStarted = true;
             _ = Task.Run(async () =>
