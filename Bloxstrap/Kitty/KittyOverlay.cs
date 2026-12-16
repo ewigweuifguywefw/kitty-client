@@ -40,6 +40,8 @@ namespace Bloxstrap.Kitty
         private static HookProc? _proc;
         private static IntPtr _hook = IntPtr.Zero;
         private static bool _spaceHeld;
+        private static bool _tabHeld;
+        private static bool _escapeHeld;
         private static KittyOverlayWindow? _window;
         private static bool _desiredOpen;
         private static Timer? _focusTimer;
@@ -75,18 +77,25 @@ namespace Bloxstrap.Kitty
                 if (vk == VK_SPACE)
                     _spaceHeld = down;
 
-                if (vk == VK_TAB && _spaceHeld && down && ForegroundMode() != null)
+                if (vk == VK_TAB && up)
+                    _tabHeld = false;
+
+                if (vk == VK_TAB && _spaceHeld && down)
                 {
-                    Application.Current?.Dispatcher.BeginInvoke(Toggle);
+                    if (!_tabHeld && (_desiredOpen || ForegroundMode() != null))
+                        Application.Current?.Dispatcher.BeginInvoke(Toggle);
+                    _tabHeld = true;
                     return (IntPtr)1;
                 }
 
-                if (vk == VK_TAB && _spaceHeld && up)
-                    return (IntPtr)1;
+                if (vk == VK_ESCAPE && up)
+                    _escapeHeld = false;
 
-                if (vk == VK_ESCAPE && down && _window is { IsVisible: true })
+                if (vk == VK_ESCAPE && down && _desiredOpen)
                 {
-                    Application.Current?.Dispatcher.BeginInvoke(Hide);
+                    if (!_escapeHeld)
+                        Application.Current?.Dispatcher.BeginInvoke(Hide);
+                    _escapeHeld = true;
                     return (IntPtr)1;
                 }
             }
@@ -183,7 +192,22 @@ namespace Bloxstrap.Kitty
         public static void Hide()
         {
             _desiredOpen = false;
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+            {
+                dispatcher.BeginInvoke(() => _window?.Hide());
+                return;
+            }
             _window?.Hide();
+        }
+
+        internal static void WindowClosed(KittyOverlayWindow window)
+        {
+            if (_window == window)
+            {
+                _window = null;
+                _desiredOpen = false;
+            }
         }
     }
 
@@ -234,7 +258,7 @@ namespace Bloxstrap.Kitty
                 Foreground = Brushes.White,
                 BorderThickness = new Thickness(0)
             };
-            close.Click += (_, _) => KittyOverlay.Hide();
+            close.PreviewMouseLeftButtonDown += (_, e) => { e.Handled = true; KittyOverlay.Hide(); };
             var logo = new Image
             {
                 Source = new BitmapImage(new Uri("pack://application:,,,/Resources/KittyLogo.png")),
@@ -249,7 +273,7 @@ namespace Bloxstrap.Kitty
             header.Child = headerGrid;
             header.MouseLeftButtonDown += (_, e) =>
             {
-                if (e.ButtonState == MouseButtonState.Pressed)
+                if (e.ButtonState == MouseButtonState.Pressed && e.OriginalSource is not Button)
                     DragMove();
             };
 
@@ -263,8 +287,12 @@ namespace Bloxstrap.Kitty
             PreviewKeyDown += (_, e) =>
             {
                 if (e.Key == Key.Escape)
+                {
+                    e.Handled = true;
                     KittyOverlay.Hide();
+                }
             };
+            Closed += (_, _) => KittyOverlay.WindowClosed(this);
         }
 
         private async Task InitWeb()
@@ -427,6 +455,20 @@ namespace Bloxstrap.Kitty
                         await RefreshWebCookie();
                         _ = HostFetch(url, method, body, csrf, !string.IsNullOrEmpty(cookieOverride) ? cookieOverride : _webCookie).ContinueWith(task =>
                             Dispatcher.BeginInvoke(() => Reply(id, task.Result)));
+                        break;
+                    }
+                    case "open.external":
+                    {
+                        string url = root.TryGetProperty("url", out var ou) ? ou.GetString() ?? "" : "";
+                        bool ok = Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                            && uri.Scheme == "https"
+                            && (uri.Host == "www.roblox.com" || uri.Host == "roblox.com");
+                        if (ok)
+                        {
+                            try { Process.Start(new ProcessStartInfo(uri!.ToString()) { UseShellExecute = true }); }
+                            catch { ok = false; }
+                        }
+                        Reply(id, new { ok });
                         break;
                     }
                     case "server.current":

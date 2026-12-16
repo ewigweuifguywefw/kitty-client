@@ -43,5 +43,6 @@ browser.tabs={query:async()=>[],reload:async()=>{},create:async o=>{window.open(
 browser.runtime={getURL:p=>p,sendMessage:async()=>null,onMessage:{addListener(){}}};
 window.kittyCurrentServer=()=>host('server.current');
 window.kittyLaunchAccount=id=>host('account.launch',{accountId:id});
+window.kittyOpenExternal=url=>host('open.external',{url});
 window.kittyHostFetch=(url,opts)=>host('fetch',{url,method:(opts&&opts.method)||'GET',body:(opts&&opts.body)||null,csrf:(opts&&opts.headers&&opts.headers['x-csrf-token'])||'',cookie:(opts&&opts.cookie)||''});
 })();

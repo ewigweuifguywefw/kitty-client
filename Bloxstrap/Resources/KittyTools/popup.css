@@ -84,6 +84,7 @@ button:hover{background:var(--soft)}
 .aRow{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:12px}
 .aRow span{color:var(--muted)}
 .aRow b{font-weight:400;text-align:right;word-break:break-word}
+.aProfile b{display:flex;align-items:center;gap:7px;min-width:0}.aProfile a{color:var(--accent);text-decoration:none;word-break:break-all}.aProfile a:hover{text-decoration:underline}.aProfile button{flex:none;padding:3px 9px;font-size:11px}
 .aBio{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-word}
 .aWear{display:flex;flex-wrap:wrap;gap:6px}
 .aWear img{width:46px;height:46px;border-radius:10px;background:var(--bg)}

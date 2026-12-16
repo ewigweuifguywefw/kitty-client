@@ -229,6 +229,7 @@ async function assetThumbs(ids) {
   } catch (e) { return {}; }
 }
 let accountSummary = "";
+function profileRow(id){const url="https://www.roblox.com/users/"+id+"/profile";return '<div class="aRow aProfile"><span>profile</span><b><a href="'+url+'" target="_blank" rel="noreferrer">'+url+'</a><button type="button" id="aProfileCopy">copy</button></b></div>';}
 async function lookupAccount() {
   const q = $("accountInput").value.trim();
   if (!q) return;
@@ -247,12 +248,19 @@ async function lookupAccount() {
       '<div><div class="aName">' + esc(user.displayName || user.name) + '</div><div class="aUser">@' + esc(user.name) + "</div>" +
       (user.hasVerifiedBadge ? '<div class="aUser">verified</div>' : "") + "</div></div>";
     html += section("value", rowHtml("rap", '<span id="aRap">loading</span>') + rowHtml("usd", '<span id="aUsd">loading</span>'));
-    html += section("account", row("user id", user.id) + row("created", new Date(user.created).toLocaleDateString("en-US")) + row("age", ageText(user.created) + " old") + (user.isBanned ? row("status", "banned") : "") + (user.description ? '<div class="aBio">' + esc(user.description) + "</div>" : ""));
-    accountSummary = user.displayName + " (@" + user.name + ") id " + user.id + ", created " + new Date(user.created).toLocaleDateString("en-US") + ", " + ageText(user.created) + " old";
+    html += section("account", row("user id", user.id) + profileRow(user.id) + row("created", new Date(user.created).toLocaleDateString("en-US")) + row("age", ageText(user.created) + " old") + (user.isBanned ? row("status", "banned") : "") + (user.description ? '<div class="aBio">' + esc(user.description) + "</div>" : ""));
+    accountSummary = user.displayName + " (@" + user.name + ") id " + user.id + ", https://www.roblox.com/users/" + user.id + "/profile" + ", created " + new Date(user.created).toLocaleDateString("en-US") + ", " + ageText(user.created) + " old";
     $("accountResults").innerHTML = html + '<div id="aRest"></div><button id="aCopy" class="wide">copy summary</button>';
     $("aCopy").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(accountSummary); $("accountNote").textContent = "copied"; }
       catch (e) { $("accountNote").textContent = accountSummary; }
+    });
+    const profileUrl = "https://www.roblox.com/users/" + user.id + "/profile";
+    const profileLink = document.querySelector(".aProfile a");
+    if (profileLink && window.kittyOpenExternal) profileLink.addEventListener("click", (e) => { e.preventDefault(); window.kittyOpenExternal(profileUrl); });
+    $("aProfileCopy").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(profileUrl); $("accountNote").textContent = "copied"; }
+      catch (e) { $("accountNote").textContent = profileUrl; }
     });
     $("accountNote").textContent = "";
     const rest = [];
