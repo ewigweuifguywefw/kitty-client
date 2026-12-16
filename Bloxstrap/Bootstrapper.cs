@@ -1,4 +1,4 @@
-﻿// To debug the automatic updater:
+// To debug the automatic updater:
 // - Uncomment the definition below
 // - Publish the executable
 // - Launch the executable (click no when it asks you to upgrade)
@@ -21,6 +21,7 @@ using System.Windows.Shell;
 using Microsoft.Win32;
 
 using Bloxstrap.AppData;
+using Bloxstrap.Kitty;
 using Bloxstrap.RobloxInterfaces;
 using Bloxstrap.UI.Elements.Bootstrapper.Base;
 
@@ -1306,6 +1307,8 @@ namespace Bloxstrap
             List<string> modFolderFiles = new();
 
             Directory.CreateDirectory(Paths.Modifications);
+
+            KittyTopbar.Generate(_latestVersionDirectory, Paths.Modifications);
 
             // check custom font mod
             // instead of replacing the fonts themselves, we'll just alter the font family manifests
