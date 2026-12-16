@@ -442,6 +442,10 @@ kittyOrder.forEach((name) => {
   const b = kittyNav.querySelector("[data-tab=" + name + "]");
   if (b) kittyNav.appendChild(b);
 });
+if (window.kittyLaunchAccount) {
+  kittyNav.querySelector("[data-tab=vault]")?.remove();
+  document.getElementById("tab-vault")?.remove();
+}
 switchTab(kittyOrder[0]);
 
 renderTrade();
