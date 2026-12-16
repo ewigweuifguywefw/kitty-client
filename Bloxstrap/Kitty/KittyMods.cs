@@ -1,0 +1,197 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
+using System.Text.Json;
+
+namespace Bloxstrap.Kitty
+{
+    public static class KittyMods
+    {
+        public static string CustomizePath => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "kitty", "customize.json");
+
+        private static JsonElement Load()
+        {
+            try
+            {
+                if (File.Exists(CustomizePath))
+                    return JsonDocument.Parse(File.ReadAllText(CustomizePath)).RootElement.Clone();
+            }
+            catch { }
+            return default;
+        }
+
+        private static bool On(JsonElement root, string name, bool fallback)
+        {
+            try
+            {
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var value))
+                    return value.ValueKind == JsonValueKind.True;
+            }
+            catch { }
+            return fallback;
+        }
+
+        private static string Text(JsonElement root, string name, string fallback)
+        {
+            try
+            {
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var value) &&
+                    value.ValueKind == JsonValueKind.String)
+                    return value.GetString() ?? fallback;
+            }
+            catch { }
+            return fallback;
+        }
+
+        public static void Generate(string versionDirectory, string modificationsDirectory)
+        {
+            var theme = Load();
+            if (!On(theme, "enabled", true))
+                return;
+
+            try
+            {
+                if (On(theme, "pinkTopbar", true))
+                    KittyTopbar.Generate(versionDirectory, modificationsDirectory);
+                if (On(theme, "kittyCursor", false))
+                    Cursor(modificationsDirectory);
+                if (On(theme, "pinkSky", false))
+                    RecolorFolder(versionDirectory, modificationsDirectory, @"content\sky");
+                if (On(theme, "oldSounds", false))
+                    Sounds(modificationsDirectory);
+                Font(theme, modificationsDirectory);
+            }
+            catch { }
+        }
+
+        private static void Cursor(string modificationsDirectory)
+        {
+            string dir = Path.Combine(modificationsDirectory, @"content\textures\Cursors\KeyboardMouse");
+            Directory.CreateDirectory(dir);
+
+            using var bitmap = new Bitmap(64, 64, PixelFormat.Format32bppArgb);
+            using (var graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                var points = new[]
+                {
+                    new PointF(14, 6), new PointF(14, 48), new PointF(26, 37),
+                    new PointF(34, 54), new PointF(42, 50), new PointF(34, 34),
+                    new PointF(50, 34)
+                };
+                using var fill = new SolidBrush(Color.FromArgb(0xff, 0x8f, 0xab));
+                using var outline = new Pen(Color.FromArgb(0x0d, 0x0d, 0x10), 3);
+                graphics.FillPolygon(fill, points);
+                graphics.DrawPolygon(outline, points);
+            }
+
+            bitmap.Save(Path.Combine(dir, "ArrowCursor.png"), ImageFormat.Png);
+            bitmap.Save(Path.Combine(dir, "ArrowFarCursor.png"), ImageFormat.Png);
+        }
+
+        private static void Sounds(string modificationsDirectory)
+        {
+            string dir = Path.Combine(modificationsDirectory, @"content\sounds");
+            Directory.CreateDirectory(dir);
+            var assembly = Assembly.GetExecutingAssembly();
+            var map = new Dictionary<string, string>
+            {
+                ["action_footsteps_plastic.mp3"] = "Sounds.OldWalk.mp3",
+                ["action_jump.mp3"] = "Sounds.OldJump.mp3",
+                ["action_get_up.mp3"] = "Sounds.OldGetUp.mp3",
+                ["action_falling.mp3"] = "Sounds.Empty.mp3",
+                ["action_jump_land.mp3"] = "Sounds.Empty.mp3",
+                ["action_swim.mp3"] = "Sounds.Empty.mp3",
+                ["impact_water.mp3"] = "Sounds.Empty.mp3"
+            };
+
+            foreach (var pair in map)
+            {
+                string? name = assembly.GetManifestResourceNames()
+                    .FirstOrDefault(x => x.EndsWith(pair.Value));
+                if (name == null)
+                    continue;
+                using var stream = assembly.GetManifestResourceStream(name);
+                if (stream == null)
+                    continue;
+                using var file = File.Create(Path.Combine(dir, pair.Key));
+                stream.CopyTo(file);
+            }
+        }
+
+        private static void Font(JsonElement theme, string modificationsDirectory)
+        {
+            string dir = Path.Combine(modificationsDirectory, @"content\fonts");
+            string target = Path.Combine(dir, "CustomFont.ttf");
+            string choice = Text(theme, "font", "mono");
+
+            if (!On(theme, "appFont", false) || choice == "default")
+            {
+                if (File.Exists(target))
+                    File.Delete(target);
+                return;
+            }
+
+            Directory.CreateDirectory(dir);
+            if (choice == "mono")
+            {
+                string consola = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "consola.ttf");
+                if (File.Exists(consola))
+                    File.Copy(consola, target, true);
+                return;
+            }
+
+            var assembly = Assembly.GetExecutingAssembly();
+            string? name = assembly.GetManifestResourceNames()
+                .FirstOrDefault(x => x.Contains("Rubik") && x.EndsWith(".ttf"));
+            if (name == null)
+                return;
+            using var stream = assembly.GetManifestResourceStream(name);
+            if (stream == null)
+                return;
+            using var file = File.Create(target);
+            stream.CopyTo(file);
+        }
+
+        private static void RecolorFolder(string versionDirectory, string modificationsDirectory, string folder)
+        {
+            string source = Path.Combine(versionDirectory, folder);
+            if (!Directory.Exists(source))
+                return;
+            string target = Path.Combine(modificationsDirectory, folder);
+            Directory.CreateDirectory(target);
+
+            foreach (string file in Directory.GetFiles(source, "*.png", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    string relative = Path.GetRelativePath(source, file);
+                    string output = Path.Combine(target, relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                    using var input = new Bitmap(file);
+                    using var bitmap = new Bitmap(input.Width, input.Height, PixelFormat.Format32bppArgb);
+                    using var graphics = Graphics.FromImage(bitmap);
+                    var matrix = new ColorMatrix(new[]
+                    {
+                        new[] { 1.15f, 0, 0, 0, 0 },
+                        new[] { 0, 0.72f, 0, 0, 0 },
+                        new[] { 0, 0, 0.92f, 0, 0 },
+                        new[] { 0, 0, 0, 1f, 0 },
+                        new[] { 0.06f, 0, 0.03f, 0, 1f }
+                    });
+                    using var attributes = new ImageAttributes();
+                    attributes.SetColorMatrix(matrix);
+                    graphics.DrawImage(input, new Rectangle(0, 0, input.Width, input.Height),
+                        0, 0, input.Width, input.Height, GraphicsUnit.Pixel, attributes);
+                    bitmap.Save(output, ImageFormat.Png);
+                }
+                catch { }
+            }
+        }
+    }
+}

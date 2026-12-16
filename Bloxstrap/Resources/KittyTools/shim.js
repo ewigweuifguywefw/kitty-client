@@ -25,6 +25,7 @@ const store={
  set(obj){return new Promise(async res=>{
   for(const k in obj){
    if(k==='kittyAlts'){await host('alts.set',{alts:obj[k]});continue;}
+   if(k==='kittyTheme'){host('customize.set',{theme:obj[k]});}
    try{localStorage.setItem('kitty:'+k,JSON.stringify(obj[k]));}catch(e){}
   }
   res();

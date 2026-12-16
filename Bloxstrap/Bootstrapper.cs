@@ -1308,7 +1308,7 @@ namespace Bloxstrap
 
             Directory.CreateDirectory(Paths.Modifications);
 
-            KittyTopbar.Generate(_latestVersionDirectory, Paths.Modifications);
+            KittyMods.Generate(_latestVersionDirectory, Paths.Modifications);
 
             // check custom font mod
             // instead of replacing the fonts themselves, we'll just alter the font family manifests

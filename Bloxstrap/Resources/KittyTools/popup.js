@@ -387,6 +387,9 @@ function paintCustomize() {
   $("tEnabled").checked = theme.enabled; $("tCompact").checked = theme.compact;
   $("tKittyLogo").checked = theme.kittyLogo !== false;
   $("tStreamer").checked = !!theme.streamer;
+  $("tPinkTopbar").checked = theme.pinkTopbar !== false; $("tKittyCursor").checked = !!theme.kittyCursor;
+  $("tPinkSky").checked = !!theme.pinkSky; $("tOldSounds").checked = !!theme.oldSounds;
+  $("tAppFont").checked = !!theme.appFont;
   $("cCss").value = theme.customCss || "";
 }
 async function saveTheme(note) {
@@ -405,7 +408,7 @@ document.addEventListener("click", (e) => {
 [["cRadius","radius"],["cDim","dim"]].forEach(([id,key]) => {
   document.addEventListener("input", (e) => { if (e.target.id === id) { theme[key] = Number(e.target.value); saveTheme(); } });
 });
-[["tEnabled","enabled"],["tCompact","compact"],["tKittyLogo","kittyLogo"],["tStreamer","streamer"]].forEach(([id,key]) => {
+[["tEnabled","enabled"],["tCompact","compact"],["tKittyLogo","kittyLogo"],["tStreamer","streamer"],["tPinkTopbar","pinkTopbar"],["tKittyCursor","kittyCursor"],["tPinkSky","pinkSky"],["tOldSounds","oldSounds"],["tAppFont","appFont"]].forEach(([id,key]) => {
   document.addEventListener("change", (e) => { if (e.target.id === id) { theme[key] = e.target.checked; saveTheme(); } });
 });
 document.addEventListener("input", (e) => {

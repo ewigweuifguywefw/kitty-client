@@ -317,6 +317,18 @@ namespace Bloxstrap.Kitty
                         }
                         break;
                     }
+                    case "customize.set":
+                    {
+                        try
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(KittyMods.CustomizePath)!);
+                            if (root.TryGetProperty("theme", out var themeEl))
+                                File.WriteAllText(KittyMods.CustomizePath, themeEl.GetRawText());
+                        }
+                        catch { }
+                        Reply(id, new { ok = true });
+                        break;
+                    }
                     case "fetch":
                     {
                         string url = root.TryGetProperty("url", out var fu) ? fu.GetString() ?? "" : "";
