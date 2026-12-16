@@ -39,6 +39,16 @@ namespace Bloxstrap.Kitty
         private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int count);
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Msg { public IntPtr Hwnd; public uint Message; public IntPtr WParam; public IntPtr LParam; public uint Time; public int X; public int Y; }
+        [DllImport("user32.dll")]
+        private static extern int GetMessage(out Msg msg, IntPtr hWnd, uint min, uint max);
+        [DllImport("user32.dll")]
+        private static extern bool PeekMessage(out Msg msg, IntPtr hWnd, uint min, uint max, uint remove);
+        [DllImport("user32.dll")]
+        private static extern bool PostThreadMessage(uint threadId, uint msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
 
         private static HookProc? _proc;
         private static IntPtr _hook = IntPtr.Zero;
@@ -52,79 +62,84 @@ namespace Bloxstrap.Kitty
         private static Mutex? _ownerMutex;
         private static bool _ownsMutex;
         private static bool _wantEnabled;
+        private static Thread? _hookThread;
+        private static uint _hookThreadId;
 
         public static bool Enabled { get; private set; }
 
         public static void SetEnabled(bool enabled)
         {
             _wantEnabled = enabled;
-            var dispatcher = Application.Current?.Dispatcher;
-            if (dispatcher != null && !dispatcher.CheckAccess())
-            {
-                dispatcher.BeginInvoke(() => SetEnabled(enabled));
-                return;
-            }
             if (enabled)
             {
                 TryInstall();
                 if (_hook == IntPtr.Zero)
                     _retryTimer ??= new Timer(_ =>
                     {
-                        var d = Application.Current?.Dispatcher;
-                        if (d == null) return;
-                        d.BeginInvoke(() =>
+                        if (!_wantEnabled || _hook != IntPtr.Zero)
                         {
-                            if (!_wantEnabled || _hook != IntPtr.Zero)
-                            {
-                                _retryTimer?.Dispose();
-                                _retryTimer = null;
-                                return;
-                            }
-                            TryInstall();
-                            if (_hook != IntPtr.Zero)
-                            {
-                                _retryTimer?.Dispose();
-                                _retryTimer = null;
-                            }
-                        });
+                            _retryTimer?.Dispose();
+                            _retryTimer = null;
+                            return;
+                        }
+                        TryInstall();
                     }, null, 2000, 2000);
             }
             else
             {
                 _retryTimer?.Dispose();
                 _retryTimer = null;
-                if (_hook != IntPtr.Zero)
-                {
-                    UnhookWindowsHookEx(_hook);
-                    _hook = IntPtr.Zero;
-                }
-                if (_ownsMutex)
-                {
-                    try { _ownerMutex?.ReleaseMutex(); } catch { }
-                    _ownsMutex = false;
-                }
+                StopHookThread();
                 Enabled = false;
                 Hide();
             }
         }
 
+        private static void StopHookThread()
+        {
+            uint id = _hookThreadId;
+            if (id != 0)
+                PostThreadMessage(id, 0x0012, IntPtr.Zero, IntPtr.Zero);
+        }
+
         private static void TryInstall()
         {
             if (_hook != IntPtr.Zero) { Enabled = true; return; }
-            _ownerMutex ??= new Mutex(false, "kitty-overlay-owner");
-            bool owner;
-            try { owner = _ownerMutex.WaitOne(0); }
-            catch (AbandonedMutexException) { owner = true; }
-            if (!owner) { Enabled = false; return; }
-            _ownsMutex = true;
-            _proc = HookCallback;
-            _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
-            Enabled = _hook != IntPtr.Zero;
-            if (!Enabled)
+            if (_hookThread != null && _hookThread.IsAlive) return;
+            var ready = new ManualResetEventSlim(false);
+            _hookThread = new Thread(() =>
             {
-                try { _ownerMutex.ReleaseMutex(); } catch { }
-                _ownsMutex = false;
-            }
+                _ownerMutex ??= new Mutex(false, "kitty-overlay-owner");
+                bool owner;
+                try { owner = _ownerMutex.WaitOne(0); }
+                catch (AbandonedMutexException) { owner = true; }
+                if (!owner) { Enabled = false; ready.Set(); return; }
+                _ownsMutex = true;
+                PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
+                _hookThreadId = GetCurrentThreadId();
+                _proc = HookCallback;
+                _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
+                Enabled = _hook != IntPtr.Zero;
+                ready.Set();
+                if (Enabled)
+                {
+                    while (GetMessage(out Msg msg, IntPtr.Zero, 0, 0) > 0) { }
+                }
+                if (_hook != IntPtr.Zero)
+                {
+                    UnhookWindowsHookEx(_hook);
+                    _hook = IntPtr.Zero;
+                }
+                Enabled = false;
+                _hookThreadId = 0;
+                if (_ownsMutex)
+                {
+                    try { _ownerMutex.ReleaseMutex(); } catch { }
+                    _ownsMutex = false;
+                }
+            }) { IsBackground = true, Name = "kitty-overlay-hook" };
+            _hookThread.Start();
+            ready.Wait(2000);
         }
 
         private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
@@ -142,7 +157,7 @@ namespace Bloxstrap.Kitty
                 if (vk == VK_TAB && up)
                     _tabHeld = false;
 
-                if (vk == VK_TAB && _spaceHeld && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0 && down)
+                if (vk == VK_TAB && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0 && down)
                 {
                     if (!_tabHeld && OverlayAllowed() && (_desiredOpen || ForegroundMode() != null))
                         Application.Current?.Dispatcher.BeginInvoke(Toggle);
@@ -164,18 +179,24 @@ namespace Bloxstrap.Kitty
             return CallNextHookEx(_hook, nCode, wParam, lParam);
         }
 
+        private static bool _allowedCache = true;
+        private static DateTime _allowedCacheUtc = DateTime.MinValue;
+
         private static bool OverlayAllowed()
         {
+            if ((DateTime.UtcNow - _allowedCacheUtc).TotalSeconds < 2)
+                return _allowedCache;
+            _allowedCacheUtc = DateTime.UtcNow;
             try
             {
-                if (!Paths.Initialized) return true;
+                if (!Paths.Initialized) return _allowedCache = true;
                 string file = Path.Combine(Paths.Base, "Settings.json");
-                if (!File.Exists(file)) return true;
+                if (!File.Exists(file)) return _allowedCache = true;
                 using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                return !doc.RootElement.TryGetProperty("SpaceTabOverlay", out var v)
+                return _allowedCache = !doc.RootElement.TryGetProperty("SpaceTabOverlay", out var v)
                     || v.ValueKind != JsonValueKind.False;
             }
-            catch { return true; }
+            catch { return _allowedCache = true; }
         }
 
         public static string? ForegroundMode()
@@ -201,20 +222,14 @@ namespace Bloxstrap.Kitty
                         return KittyLifecycle.RobloxRunning() ? "menu" : null;
                     return KittyLifecycle.RobloxRunning() ? "game" : null;
                 }
-                if (!name.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)
-                    && !name.Equals("RobloxPlayer", StringComparison.OrdinalIgnoreCase)
-                    && !name.Equals("RobloxStudioBeta", StringComparison.OrdinalIgnoreCase)
-                    && !name.Equals("Roblox", StringComparison.OrdinalIgnoreCase)
-                    && !name.Equals("RobloxApp", StringComparison.OrdinalIgnoreCase))
-                    return null;
-                string? original = KittyTitle.OriginalTitle(hWnd);
-                if (original == null)
-                {
-                    var sb = new System.Text.StringBuilder(256);
-                    GetWindowText(hWnd, sb, sb.Capacity);
-                    original = sb.ToString();
-                }
-                return original == "Roblox" || original.Length == 0 || original == "kitty" ? "menu" : "game";
+                if (name.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("RobloxPlayer", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("RobloxStudioBeta", StringComparison.OrdinalIgnoreCase))
+                    return "game";
+                if (name.Equals("Roblox", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("RobloxApp", StringComparison.OrdinalIgnoreCase))
+                    return "menu";
+                return null;
             }
             catch { return null; }
         }

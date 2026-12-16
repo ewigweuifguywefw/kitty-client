@@ -161,10 +161,14 @@ namespace Bloxstrap.Kitty
             {
                 uint ownPid = (uint)Environment.ProcessId;
                 var robloxPids = new HashSet<uint>();
+                var pidNames = new Dictionary<uint, string>();
                 var frameHostPids = new HashSet<uint>();
-                foreach (string name in new[] { "RobloxPlayerBeta", "RobloxPlayer", "RobloxApp", "Roblox" })
+                foreach (string name in new[] { "RobloxPlayerBeta", "RobloxPlayer", "RobloxStudioBeta", "RobloxApp", "Roblox" })
                     foreach (var p in Process.GetProcessesByName(name))
+                    {
                         robloxPids.Add((uint)p.Id);
+                        pidNames[(uint)p.Id] = name;
+                    }
                 foreach (var p in Process.GetProcessesByName("ApplicationFrameHost"))
                     frameHostPids.Add((uint)p.Id);
                 robloxPids.Remove(ownPid);
@@ -205,8 +209,10 @@ namespace Bloxstrap.Kitty
                         _styled.Remove(hWnd);
                     }
 
-                    string? original = current == "kitty" ? OriginalTitle(hWnd) : current;
-                    bool menuWindow = isFrameHost || string.IsNullOrEmpty(original) || original == "Roblox";
+                    string procName = pidNames.TryGetValue(pid, out string? pn) ? pn : "";
+                    bool menuWindow = isFrameHost
+                        || procName.Equals("RobloxApp", StringComparison.OrdinalIgnoreCase)
+                        || procName.Equals("Roblox", StringComparison.OrdinalIgnoreCase);
                     if (menuWindow)
                         MakeBorderless(hWnd);
                     else
