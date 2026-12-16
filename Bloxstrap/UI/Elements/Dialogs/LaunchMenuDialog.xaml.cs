@@ -38,6 +38,7 @@ namespace Bloxstrap.UI.Elements.Dialogs
             DataContext = ViewModel;
 
             InitializeComponent();
+            Loaded += (_, _) => Kitty.KittyLoading.Close();
 
             Logo.Source = new BitmapImage(new Uri("pack://application:,,,/Resources/KittyLogo.png"));
         }

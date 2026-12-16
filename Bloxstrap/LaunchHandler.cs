@@ -41,6 +41,9 @@ namespace Bloxstrap
 
         public static void ProcessLaunchArgs()
         {
+            var loadingTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            loadingTimer.Tick += (_, _) => { loadingTimer.Stop(); Kitty.KittyLoading.Close(); };
+            loadingTimer.Start();
             const string LOG_IDENT = "LaunchHandler::ProcessLaunchArgs";
 
 #if !DEBUG && !QA_BUILD
