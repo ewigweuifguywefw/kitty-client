@@ -25,7 +25,7 @@ import customtkinter as ctk
 from PIL import Image, ImageDraw
 
 APP_NAME = "kitty"
-VERSION = "1.7.1"
+VERSION = "1.7.2"
 BG = "#0a0a0c"
 CARD = "#131316"
 INSET = "#1b1b1f"
@@ -299,6 +299,16 @@ def github_latest(repo):
         headers={"User-Agent":"kitty-client","Accept":"application/vnd.github+json"})
     with urllib.request.urlopen(req,timeout=12) as r:
         return json.load(r)
+
+def github_main(repo):
+    req=urllib.request.Request("https://raw.githubusercontent.com/%s/main/kitty_client.py"%repo,
+        headers={"User-Agent":"kitty-client"})
+    with urllib.request.urlopen(req,timeout=12) as r:
+        text=r.read().decode("utf-8","ignore")
+    m=re.search(r'VERSION\s*=\s*"([^"]+)"',text)
+    if not m:
+        raise ValueError("no version")
+    return m.group(1), "https://github.com/%s/archive/refs/heads/main.zip"%repo
 
 
 def import_accounts_payload(cfg, payload):
@@ -1100,24 +1110,28 @@ class KittyClient(ctk.CTk):
 
     def _check_update(self, quiet=False):
         repo=(self.cfg.get("github_repo") or "ewigweuifguywefw/kitty-client").strip()
+        tag=""; url=""
         try:
             rel=github_latest(repo)
+            assets=rel.get("assets",[])
+            asset=next((a for a in assets if a.get("name","").endswith(".zip")),None)
+            if asset and version_tuple(rel.get("tag_name",""))>version_tuple(VERSION):
+                tag=rel.get("tag_name",""); url=asset["browser_download_url"]
         except Exception:
-            if not quiet: self.after(0,lambda: self._say("update check failed"))
-            return
-        tag=rel.get("tag_name","")
-        if version_tuple(tag)<=version_tuple(VERSION):
-            if not quiet: self.after(0,lambda: self._say("up to date ♡"))
-            return
-        assets=rel.get("assets",[])
-        asset=next((a for a in assets if a.get("name","").endswith(".zip")),None)
-        if not asset:
-            if not quiet: self.after(0,lambda: self._say("update %s found, no zip"%tag))
-            return
+            pass
+        if not url:
+            try:
+                tag,url=github_main(repo)
+            except Exception:
+                if not quiet: self.after(0,lambda: self._say("update check failed"))
+                return
+            if version_tuple(tag)<=version_tuple(VERSION):
+                if not quiet: self.after(0,lambda: self._say("up to date ♡"))
+                return
         self.after(0,lambda: self._say("updating to %s…"%tag))
         try:
             tmp=os.path.join(app_dir(),"update.zip")
-            req=urllib.request.Request(asset["browser_download_url"],headers={"User-Agent":"kitty-client"})
+            req=urllib.request.Request(url,headers={"User-Agent":"kitty-client"})
             with urllib.request.urlopen(req,timeout=60) as r, open(tmp,"wb") as f:
                 shutil.copyfileobj(r,f)
             here=os.path.dirname(os.path.abspath(__file__))
@@ -1126,9 +1140,10 @@ class KittyClient(ctk.CTk):
             with zipfile.ZipFile(tmp) as z: z.extractall(stage)
             roots=[stage]+[os.path.join(stage,d) for d in os.listdir(stage) if os.path.isdir(os.path.join(stage,d))]
             src=next((r for r in roots if os.path.exists(os.path.join(r,"kitty_client.py"))),stage)
-            for root,_d,files in os.walk(src):
+            for root,dirs,files in os.walk(src):
+                dirs[:]=[d for d in dirs if not d.startswith(".")]
                 for name in files:
-                    if name in ("config.json",): continue
+                    if name in ("config.json","update.zip") or name.startswith("."): continue
                     sfile=os.path.join(root,name); rel2=os.path.relpath(sfile,src)
                     dest=os.path.join(here,rel2); os.makedirs(os.path.dirname(dest),exist_ok=True)
                     shutil.copy2(sfile,dest)
