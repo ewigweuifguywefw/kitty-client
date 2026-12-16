@@ -106,7 +106,8 @@ namespace Bloxstrap.Kitty
             lock (_lock)
             {
                 var store = Load();
-                store.Accounts.RemoveAll(a => a.Id == account.Id || a.Name == account.Name);
+                if (account.Id <= 0) return;
+                store.Accounts.RemoveAll(a => a.Id == account.Id);
                 store.Accounts.Insert(0, new StoredAccount
                 {
                     Id = account.Id,
@@ -127,7 +128,7 @@ namespace Bloxstrap.Kitty
             lock (_lock)
             {
                 var store = Load();
-                store.Accounts = accounts.Where(a => !string.IsNullOrEmpty(a.Cookie)).Select(a => new StoredAccount
+                store.Accounts = accounts.Where(a => a.Id > 0 && !string.IsNullOrEmpty(a.Cookie)).GroupBy(a => a.Id).Select(g => g.First()).Select(a => new StoredAccount
                 {
                     Id = a.Id,
                     Name = a.Name,
@@ -265,8 +266,9 @@ namespace Bloxstrap.Kitty
             }
             if (validated.Id != account.Id)
             {
-                LastLaunchError = "saved session is @" + validated.Name + ", not @" + account.Name;
-                return false;
+                Delete(account.Id);
+                Upsert(validated);
+                account = validated;
             }
             string? ticket = await AuthTicket(account.Cookie, account);
             if (string.IsNullOrEmpty(ticket))
@@ -464,15 +466,8 @@ namespace Bloxstrap.Kitty
                         string cookie = item.TryGetProperty("cookie", out var c) ? c.GetString() ?? "" : "";
                         if (string.IsNullOrEmpty(cookie))
                             continue;
-                        var account = await Validate(cookie) ?? new KittyAccount
-                        {
-                            Id = item.TryGetProperty("id", out var idEl) && idEl.TryGetInt64(out long id) ? id : 0,
-                            Name = item.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
-                            DisplayName = item.TryGetProperty("displayName", out var d) ? d.GetString() ?? "" : "",
-                            Avatar = item.TryGetProperty("avatar", out var av) ? av.GetString() ?? "" : "",
-                            Cookie = cookie
-                        };
-                        if (account.Id == 0 && string.IsNullOrEmpty(account.Name))
+                        var account = await Validate(cookie);
+                        if (account == null)
                             continue;
                         Upsert(account);
                         imported++;
