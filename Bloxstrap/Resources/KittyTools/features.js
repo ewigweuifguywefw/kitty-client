@@ -600,7 +600,7 @@
     $("altList").innerHTML = alts.length ? alts.map((alt, i) =>
       '<div class="altCard">' + (alt.avatar ? '<img src="' + esc(alt.avatar) + '" alt="">' : "") +
       '<div class="grow"><div>' + esc(alt.displayName || alt.name) + '</div><div class="usd">@' + esc(alt.name) + (me && me.id === alt.id ? " · current" : "") + "</div></div>" +
-      '<button data-alt-switch="' + i + '">switch</button><button class="ghost" data-alt-del="' + i + '">delete</button></div>'
+      (window.kittyLaunchAccount ? '<button data-alt-launch="' + i + '">launch</button>' : '<button data-alt-switch="' + i + '">switch</button>') + '<button class="ghost" data-alt-del="' + i + '">delete</button></div>'
     ).join("") : '';
     $("altList").querySelectorAll("[data-alt-del]").forEach((btn) => btn.addEventListener("click", () => {
       alts.splice(Number(btn.dataset.altDel), 1);
@@ -608,6 +608,14 @@
       renderAlts();
     }));
     $("altList").querySelectorAll("[data-alt-switch]").forEach((btn) => btn.addEventListener("click", () => switchAlt(Number(btn.dataset.altSwitch))));
+    $("altList").querySelectorAll("[data-alt-launch]").forEach((btn) => btn.addEventListener("click", async () => {
+      const alt = alts[Number(btn.dataset.altLaunch)];
+      if (!alt) return;
+      btn.disabled = true;
+      const res = await window.kittyLaunchAccount(alt.id);
+      $("altNote").textContent = res && res.ok ? "launched @" + alt.name : "launch failed" + (res && res.error ? ": " + res.error : "");
+      btn.disabled = false;
+    }));
   }
   async function ensureCookiePermission() {
     if (!api || !api.permissions) return true;
@@ -645,8 +653,8 @@
       $("altNote").textContent = /pairing/.test(e.message) ? "wrong pairing code" : "could not reach client, open accounts tab in kitty client first";
     }
   }
-  $("altSend").addEventListener("click", sendToClient);
-  $("altExport").addEventListener("click", () => {
+  $("altSend")?.addEventListener("click", sendToClient);
+  $("altExport")?.addEventListener("click", () => {
     if (!alts.length) { $("altNote").textContent = "no saved accounts yet"; return; }
     const blob = new Blob([JSON.stringify(altPayload())], {type: "application/json"});
     const a = document.createElement("a");
@@ -654,8 +662,8 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     $("altNote").textContent = "exported, import it in the client";
   });
-  $("altImport").addEventListener("click", () => $("altFile").click());
-  $("altFile").addEventListener("change", async () => {
+  $("altImport")?.addEventListener("click", () => $("altFile").click());
+  $("altFile")?.addEventListener("change", async () => {
     const file = $("altFile").files[0];
     if (!file) return;
     try {
