@@ -24,6 +24,33 @@ namespace Bloxstrap.Kitty
         private static IntPtr _icon;
 
         private static Timer? _timer;
+        private static string TitlesFile => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kitty", "titles.json");
+
+        public static string? OriginalTitle(IntPtr hWnd)
+        {
+            try
+            {
+                if (!File.Exists(TitlesFile)) return null;
+                var titles = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(TitlesFile));
+                return titles != null && titles.TryGetValue(hWnd.ToInt64().ToString(), out string? title) ? title : null;
+            }
+            catch { return null; }
+        }
+
+        private static void RecordOriginalTitle(IntPtr hWnd, string title)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(TitlesFile)!);
+                var titles = new Dictionary<string, string>();
+                if (File.Exists(TitlesFile))
+                    titles = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(TitlesFile)) ?? titles;
+                titles[hWnd.ToInt64().ToString()] = title;
+                File.WriteAllText(TitlesFile, JsonSerializer.Serialize(titles));
+            }
+            catch { }
+        }
 
         public static void Start()
         {
@@ -47,8 +74,12 @@ namespace Bloxstrap.Kitty
                     {
                         var sb = new StringBuilder(256);
                         GetWindowText(hWnd, sb, sb.Capacity);
-                        if (sb.ToString() != "kitty")
+                        string current = sb.ToString();
+                        if (current != "kitty")
+                        {
+                            RecordOriginalTitle(hWnd, current);
                             SetWindowText(hWnd, "kitty");
+                        }
                         if (_icon == IntPtr.Zero)
                         {
                             try { _icon = System.Drawing.Icon.ExtractAssociatedIcon(Paths.Process)?.Handle ?? IntPtr.Zero; }

@@ -30,6 +30,12 @@ namespace Bloxstrap.Kitty
         private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
         [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
         private static extern IntPtr GetModuleHandle(string? lpModuleName);
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int count);
 
         private static HookProc? _proc;
         private static IntPtr _hook = IntPtr.Zero;
@@ -67,7 +73,7 @@ namespace Bloxstrap.Kitty
                 if (vk == VK_SPACE)
                     _spaceHeld = down;
 
-                if (vk == VK_TAB && _spaceHeld && down)
+                if (vk == VK_TAB && _spaceHeld && down && ForegroundMode() != null)
                 {
                     Application.Current?.Dispatcher.BeginInvoke(Toggle);
                     return (IntPtr)1;
@@ -85,12 +91,40 @@ namespace Bloxstrap.Kitty
             return CallNextHookEx(_hook, nCode, wParam, lParam);
         }
 
+        public static string? ForegroundMode()
+        {
+            try
+            {
+                IntPtr hWnd = GetForegroundWindow();
+                if (hWnd == IntPtr.Zero) return null;
+                GetWindowThreadProcessId(hWnd, out uint pid);
+                using var process = Process.GetProcessById((int)pid);
+                string name = process.ProcessName;
+                if (name.Equals(App.ProjectName, StringComparison.OrdinalIgnoreCase))
+                    return _window?.Mode ?? "menu";
+                if (!name.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)
+                    && !name.Equals("RobloxStudioBeta", StringComparison.OrdinalIgnoreCase)
+                    && !name.Equals("Roblox", StringComparison.OrdinalIgnoreCase)
+                    && !name.Equals("RobloxApp", StringComparison.OrdinalIgnoreCase))
+                    return null;
+                string? original = KittyTitle.OriginalTitle(hWnd);
+                if (original == null)
+                {
+                    var sb = new System.Text.StringBuilder(256);
+                    GetWindowText(hWnd, sb, sb.Capacity);
+                    original = sb.ToString();
+                }
+                return original == "Roblox" || original.Length == 0 || original == "kitty" ? "menu" : "game";
+            }
+            catch { return null; }
+        }
+
         public static void Toggle()
         {
             if (_window is { IsVisible: true })
                 Hide();
             else
-                Show();
+                Show(ForegroundMode() ?? "menu");
         }
 
         public static void Show() => Show("game");
