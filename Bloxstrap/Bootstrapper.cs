@@ -853,7 +853,7 @@ namespace Bloxstrap
                         response.EnsureSuccessStatusCode();
                         await using (var zipStream = new FileStream(zipLocation, FileMode.Create, FileAccess.Write))
                             await response.Content.CopyToAsync(zipStream);
-                        using var archive = ZipFile.OpenRead(zipLocation);
+                        using var archive = System.IO.Compression.ZipFile.OpenRead(zipLocation);
                         var entry = archive.Entries.FirstOrDefault(e => e.Name.Equals("kitty.exe", StringComparison.OrdinalIgnoreCase))
                             ?? throw new InvalidDataException("kitty.exe missing from update");
                         entry.ExtractToFile(downloadLocation, true);
