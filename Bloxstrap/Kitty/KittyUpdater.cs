@@ -6,6 +6,15 @@ namespace Bloxstrap.Kitty
     public static class KittyUpdater
     {
         private static bool _checked;
+        private static void Log(string msg)
+        {
+            try {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kitty");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "updater.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {msg}\n");
+            } catch { }
+            try { App.Logger.WriteLine("KittyUpdater", msg); } catch { }
+        }
 
         public static async Task<bool> CheckForUpdates(Action? onUpdateFound = null, LaunchMode launchMode = LaunchMode.None)
         {
@@ -20,13 +29,8 @@ namespace Bloxstrap.Kitty
         {
             const string LOG_IDENT = "KittyUpdater::CheckForUpdates";
         
-            // don't update if there's another instance running (likely running in the background)
-            // i don't like this, but there isn't much better way of doing it /shrug
-            if (Process.GetProcessesByName(App.ProjectName).Length > 1)
-            {
-                App.Logger.WriteLine(LOG_IDENT, $"More than one Corestrap instance running, aborting update check");
-                return false;
-            }
+            // watcher/background kitty processes are normal, never block updates
+            Log($"check start stamp={App.KittyBuildStamp} processes={Process.GetProcessesByName(App.ProjectName).Length}");
 
             App.Logger.WriteLine(LOG_IDENT, "Checking for updates...");
 
@@ -43,26 +47,34 @@ namespace Bloxstrap.Kitty
             bool releaseNewer = releaseInfo?.Assets?.Count > 0 && !string.IsNullOrEmpty(releaseInfo.TagName) &&
                 Utilities.CompareVersions(App.Version ?? "0.0.0", releaseInfo.TagName) == VersionComparison.LessThan;
             bool nightlyNewer = remoteStamp > App.KittyBuildStamp;
+            Log($"remoteStamp={remoteStamp} local={App.KittyBuildStamp} nightlyNewer={nightlyNewer} releaseNewer={releaseNewer}");
             if (nightlyNewer)
             {
+                // nightly.link always serves latest successful build artifact.
+                // verify that build's own version.txt is newer, instead of
+                // requiring its sha to equal current main head (any newer
+                // push/build-in-progress used to silently cancel updates).
                 try
                 {
-                    string commitJson = await App.HttpClient.GetStringAsync($"https://api.github.com/repos/{App.ProjectRepository}/commits/main");
-                    int shaIndex = commitJson.IndexOf("\"sha\": \"");
-                    if (shaIndex < 0 || commitJson.Length < shaIndex + 48) { nightlyNewer = false; }
-                    else {
-                    string mainSha = commitJson.Substring(shaIndex + 8, 40);
                     string runs = await App.HttpClient.GetStringAsync($"https://api.github.com/repos/{App.ProjectRepository}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1");
-                    if (!runs.Contains(mainSha))
-                        nightlyNewer = false;
+                    int shaIndex = runs.IndexOf("\"head_sha\": \"");
+                    if (shaIndex >= 0 && runs.Length >= shaIndex + 53)
+                    {
+                        string buildSha = runs.Substring(shaIndex + 13, 40);
+                        string buildStampText = await App.HttpClient.GetStringAsync($"https://raw.githubusercontent.com/{App.ProjectRepository}/{buildSha}/version.txt");
+                        long.TryParse(buildStampText.Trim(), out long buildStamp);
+                        Log($"latest successful build sha={buildSha} buildStamp={buildStamp}");
+                        nightlyNewer = buildStamp > App.KittyBuildStamp;
+                        if (nightlyNewer) remoteStamp = buildStamp;
                     }
+                    else Log("no successful build sha found, trusting nightly artifact");
                 }
-                catch (Exception ex) { App.Logger.WriteException(LOG_IDENT, ex); nightlyNewer = false; }
+                catch (Exception ex) { Log($"build verify failed, trusting nightly: {ex.Message}"); }
             }
 
             if (!releaseNewer && !nightlyNewer)
             {
-                App.Logger.WriteLine(LOG_IDENT, "No updates found");
+                Log("no updates found");
                 return false;
             }
 
@@ -91,7 +103,7 @@ namespace Bloxstrap.Kitty
 
                 if (!cached)
                 {
-                    App.Logger.WriteLine(LOG_IDENT, $"Downloading {version}...");
+                    Log($"downloading {version}");
                     if (releaseNewer && !nightlyNewer)
                     {
                         var asset = releaseInfo!.Assets!.FirstOrDefault(a => a?.Name?.EndsWith(".exe") == true) ?? releaseInfo.Assets![0];
@@ -117,7 +129,7 @@ namespace Bloxstrap.Kitty
                 }
     #endif
 
-                App.Logger.WriteLine(LOG_IDENT, $"Starting {version}...");
+                Log($"starting {version}");
 
                 ProcessStartInfo startInfo = new()
                 {

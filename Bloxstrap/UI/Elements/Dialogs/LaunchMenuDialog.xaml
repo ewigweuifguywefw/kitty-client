@@ -67,32 +67,7 @@
                     <ui:Hyperlink Margin="0,16,0,0" Icon="Settings28" Content="{x:Static resources:Strings.Common_Settings}" Command="{Binding LaunchSettingsCommand, Mode=OneTime}" HorizontalAlignment="Center" />
                 </StackPanel>
 
-                <Grid Grid.Row="2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-                        <TextBlock VerticalAlignment="Center" FontSize="12">
-                            <TextBlock Text="{Binding Version, Mode=OneTime}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                            <Span xml:space="preserve">   </Span>
-                            <Hyperlink Command="{Binding LaunchAboutCommand, Mode=OneTime}">
-                                <TextBlock Text="{x:Static resources:Strings.Menu_About_Title}" />
-                            </Hyperlink>
-                        </TextBlock>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-                        <TextBlock VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12">
-                            <Hyperlink Command="{Binding LaunchGroupCommand, Mode=OneTime}">
-                                <TextBlock Text="{x:Static resources:Strings.LaunchMenu_RobloxCommunity}" />
-                            </Hyperlink>
-                            <Span xml:space="preserve">   </Span>
-                            <Hyperlink Command="{Binding LaunchHelpCommand, Mode=OneTime}">
-                                <TextBlock Text="{x:Static resources:Strings.Common_Help}" />
-                            </Hyperlink>
-                        </TextBlock>
-                    </StackPanel>
-                </Grid>
+                <TextBlock Grid.Row="2" HorizontalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{Binding Version, Mode=OneTime}" />
             </Grid>
 
         </StackPanel>

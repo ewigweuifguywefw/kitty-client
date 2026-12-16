@@ -18,7 +18,7 @@ namespace Bloxstrap.UI.ViewModels.Installer
 
         public event EventHandler<NextAction>? CloseWindowRequest;
 
-        public string Version => string.Format(Strings.Menu_About_Version, App.Version);
+        public string Version => $"kitty {App.KittyBuildStamp}";
 
         public List<NewsItem> Newsfeed
         {
