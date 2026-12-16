@@ -20,7 +20,7 @@ namespace Bloxstrap.Kitty
                 var line = new Rectangle { Width = 180, Height = 3, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(Color.FromRgb(0x3a, 0x2a, 0x31)) };
                 Canvas.SetLeft(line, 20); Canvas.SetTop(line, 44);
                 canvas.Children.Add(line);
-                var cat = new TextBlock { Text = "ᓚᘏᗢ", FontSize = 26, Foreground = pink, FontFamily = new FontFamily("Segoe UI Symbol") };
+                var cat = new TextBlock { Text = "ᓚᘏᗢ", FontSize = 26, Foreground = pink, FontFamily = new System.Windows.Media.FontFamily("Segoe UI Symbol") };
                 Canvas.SetLeft(cat, 8); Canvas.SetTop(cat, 8);
                 canvas.Children.Add(cat);
                 var run = new DoubleAnimation(8, 178, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
