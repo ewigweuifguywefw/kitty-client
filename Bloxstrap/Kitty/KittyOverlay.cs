@@ -1,9 +1,10 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Web.WebView2.Wpf;
 
 namespace Bloxstrap.Kitty
@@ -110,6 +111,7 @@ namespace Bloxstrap.Kitty
         public KittyOverlayWindow()
         {
             Title = "kitty";
+            Icon = new BitmapImage(new Uri("pack://application:,,,/Resources/KittyLogo.png"));
             Width = 430;
             Height = 640;
             MinWidth = 340;
@@ -132,7 +134,7 @@ namespace Bloxstrap.Kitty
                 Foreground = new SolidColorBrush(Color.FromRgb(0xff, 0x8f, 0xab)),
                 FontFamily = new System.Windows.Media.FontFamily("Consolas"),
                 FontSize = 14,
-                Margin = new Thickness(12, 8, 0, 0)
+                Margin = new Thickness(42, 8, 0, 0)
             };
             var close = new Button
             {
@@ -145,6 +147,15 @@ namespace Bloxstrap.Kitty
                 BorderThickness = new Thickness(0)
             };
             close.Click += (_, _) => Hide();
+            var logo = new Image
+            {
+                Source = new BitmapImage(new Uri("pack://application:,,,/Resources/KittyLogo.png")),
+                Width = 24,
+                Height = 24,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(10, 5, 0, 0)
+            };
+            headerGrid.Children.Add(logo);
             headerGrid.Children.Add(title);
             headerGrid.Children.Add(close);
             header.Child = headerGrid;
