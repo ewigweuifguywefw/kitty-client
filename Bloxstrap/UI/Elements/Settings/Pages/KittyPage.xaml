@@ -5,10 +5,17 @@
       Title="kitty">
     <StackPanel Margin="0,0,14,14">
         <TextBlock Text="~$ kitty" FontSize="24" Foreground="#FF8FAB" Margin="0,0,0,14" />
-        <ui:CardControl Margin="0,0,0,8">
-            <ui:CardControl.Header><TextBlock Text="accounts" /></ui:CardControl.Header>
-            <ui:Button Content="add account" />
-        </ui:CardControl>
+        <Border BorderBrush="#2A2A32" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock Text="accounts" FontSize="15" Margin="0,0,0,8" />
+                <StackPanel x:Name="AccountsList" />
+                <TextBlock x:Name="AccountsStatus" Margin="0,4,0,8" Opacity="0.75" />
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button x:Name="AddAccountButton" Content="log in with browser" Margin="0,0,8,0" />
+                    <TextBlock x:Name="PairingText" VerticalAlignment="Center" Opacity="0.75" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
         <ui:CardControl Margin="0,0,0,8">
             <ui:CardControl.Header><TextBlock Text="space+tab overlay" /></ui:CardControl.Header>
             <ui:ToggleSwitch x:Name="OverlayToggle" IsChecked="True" />

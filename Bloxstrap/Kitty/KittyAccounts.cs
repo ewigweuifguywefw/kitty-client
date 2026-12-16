@@ -1,0 +1,457 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Windows;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace Bloxstrap.Kitty
+{
+    public class KittyAccount
+    {
+        public long Id { get; set; }
+        public string Name { get; set; } = "";
+        public string DisplayName { get; set; } = "";
+        public string Avatar { get; set; } = "";
+        public string Cookie { get; set; } = "";
+    }
+
+    public static class KittyAccounts
+    {
+        private class StoredAccount
+        {
+            public long Id { get; set; }
+            public string Name { get; set; } = "";
+            public string DisplayName { get; set; } = "";
+            public string Avatar { get; set; } = "";
+            public string CookieProtected { get; set; } = "";
+        }
+
+        private class Store
+        {
+            public long CurrentId { get; set; }
+            public List<StoredAccount> Accounts { get; set; } = new();
+        }
+
+        private static readonly object _lock = new();
+        private static Store? _store;
+        private static HttpListener? _listener;
+        private static readonly HttpClient _http = new();
+
+        public static event Action? Changed;
+        public static string PairingCode { get; private set; } = "";
+
+        private static string Dir => Path.Combine(Paths.LocalAppData, "kitty");
+        private static string FilePath => Path.Combine(Dir, "accounts.json");
+
+        private static Store Load()
+        {
+            if (_store != null)
+                return _store;
+            try
+            {
+                if (File.Exists(FilePath))
+                    _store = JsonSerializer.Deserialize<Store>(File.ReadAllText(FilePath)) ?? new Store();
+                else
+                    _store = new Store();
+            }
+            catch
+            {
+                _store = new Store();
+            }
+            return _store;
+        }
+
+        private static void Save()
+        {
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(Load(), new JsonSerializerOptions { WriteIndented = true }));
+        }
+
+        public static List<KittyAccount> All()
+        {
+            lock (_lock)
+            {
+                return Load().Accounts.Select(a => new KittyAccount
+                {
+                    Id = a.Id,
+                    Name = a.Name,
+                    DisplayName = a.DisplayName,
+                    Avatar = a.Avatar,
+                    Cookie = Unprotect(a.CookieProtected)
+                }).ToList();
+            }
+        }
+
+        public static KittyAccount? Current()
+        {
+            lock (_lock)
+            {
+                var all = All();
+                return all.FirstOrDefault(a => a.Id == Load().CurrentId) ?? all.FirstOrDefault();
+            }
+        }
+
+        public static void SetCurrent(long id)
+        {
+            lock (_lock)
+            {
+                Load().CurrentId = id;
+                Save();
+            }
+            Changed?.Invoke();
+        }
+
+        public static void Upsert(KittyAccount account)
+        {
+            lock (_lock)
+            {
+                var store = Load();
+                store.Accounts.RemoveAll(a => a.Id == account.Id || a.Name == account.Name);
+                store.Accounts.Insert(0, new StoredAccount
+                {
+                    Id = account.Id,
+                    Name = account.Name,
+                    DisplayName = account.DisplayName,
+                    Avatar = account.Avatar,
+                    CookieProtected = Protect(account.Cookie)
+                });
+                if (store.CurrentId == 0)
+                    store.CurrentId = account.Id;
+                Save();
+            }
+            Changed?.Invoke();
+        }
+
+        public static void ReplaceAll(List<KittyAccount> accounts)
+        {
+            lock (_lock)
+            {
+                var store = Load();
+                store.Accounts = accounts.Where(a => !string.IsNullOrEmpty(a.Cookie)).Select(a => new StoredAccount
+                {
+                    Id = a.Id,
+                    Name = a.Name,
+                    DisplayName = a.DisplayName,
+                    Avatar = a.Avatar,
+                    CookieProtected = Protect(a.Cookie)
+                }).ToList();
+                if (!store.Accounts.Any(a => a.Id == store.CurrentId))
+                    store.CurrentId = store.Accounts.FirstOrDefault()?.Id ?? 0;
+                Save();
+            }
+            Changed?.Invoke();
+        }
+
+        public static void Delete(long id)
+        {
+            lock (_lock)
+            {
+                var store = Load();
+                store.Accounts.RemoveAll(a => a.Id == id);
+                if (store.CurrentId == id)
+                    store.CurrentId = store.Accounts.FirstOrDefault()?.Id ?? 0;
+                Save();
+            }
+            Changed?.Invoke();
+        }
+
+        private static HttpRequestMessage Req(HttpMethod method, string url, string cookie)
+        {
+            var req = new HttpRequestMessage(method, url);
+            req.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + cookie);
+            req.Headers.TryAddWithoutValidation("Referer", "https://www.roblox.com/");
+            req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+            return req;
+        }
+
+        public static async Task<KittyAccount?> Validate(string cookie)
+        {
+            try
+            {
+                using var res = await _http.SendAsync(Req(HttpMethod.Get, "https://users.roblox.com/v1/users/authenticated", cookie));
+                if (!res.IsSuccessStatusCode)
+                    return null;
+                using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+                var root = doc.RootElement;
+                var account = new KittyAccount
+                {
+                    Id = root.GetProperty("id").GetInt64(),
+                    Name = root.GetProperty("name").GetString() ?? "",
+                    DisplayName = root.TryGetProperty("displayName", out var dn) ? dn.GetString() ?? "" : "",
+                    Cookie = cookie
+                };
+                account.Avatar = await AvatarUrl(account.Id);
+                return account;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public static async Task<string> AvatarUrl(long id)
+        {
+            try
+            {
+                string url = $"https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={id}&size=150x150&format=Png&isCircular=false";
+                using var doc = JsonDocument.Parse(await _http.GetStringAsync(url));
+                var first = doc.RootElement.GetProperty("data")[0];
+                return first.TryGetProperty("imageUrl", out var img) ? img.GetString() ?? "" : "";
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        public static async Task<string?> AuthTicket(string cookie)
+        {
+            string? csrf = null;
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                using var req = Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie);
+                if (csrf != null)
+                    req.Headers.TryAddWithoutValidation("x-csrf-token", csrf);
+                req.Content = new StringContent("");
+                using var res = await _http.SendAsync(req);
+                if (res.Headers.TryGetValues("rbx-authentication-ticket", out var values))
+                    return values.FirstOrDefault();
+                if (res.Headers.TryGetValues("x-csrf-token", out var tokens))
+                    csrf = tokens.FirstOrDefault();
+                else
+                    return null;
+            }
+            return null;
+        }
+
+        public static async Task<bool> Launch(KittyAccount account)
+        {
+            string? ticket = await AuthTicket(account.Cookie);
+            if (string.IsNullOrEmpty(ticket))
+                return false;
+            SetCurrent(account.Id);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            string uri = $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{now}+placelauncherurl:https%3A%2F%2Fwww.roblox.com%2Fhome";
+            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+            return true;
+        }
+
+        public static async Task<KittyAccount?> LoginWithBrowser(Window owner)
+        {
+            var tcs = new TaskCompletionSource<KittyAccount?>();
+            string profile = Path.Combine(Dir, "login-" + Guid.NewGuid().ToString("N"));
+            var web = new WebView2();
+            var window = new Window
+            {
+                Title = "kitty",
+                Width = 520,
+                Height = 720,
+                Owner = owner,
+                Content = web,
+                Background = System.Windows.Media.Brushes.Black
+            };
+            bool done = false;
+            window.Closed += (_, _) =>
+            {
+                if (!done)
+                    tcs.TrySetResult(null);
+                try { Directory.Delete(profile, true); } catch { }
+            };
+            window.Show();
+            try
+            {
+                var env = await CoreWebView2Environment.CreateAsync(null, profile);
+                await web.EnsureCoreWebView2Async(env);
+                web.CoreWebView2.Navigate("https://www.roblox.com/login");
+                while (!done)
+                {
+                    await Task.Delay(1200);
+                    if (!window.IsVisible)
+                        break;
+                    var cookies = await web.CoreWebView2.CookieManager.GetCookiesAsync("https://www.roblox.com");
+                    var session = cookies.FirstOrDefault(c => c.Name == ".ROBLOSECURITY");
+                    if (session == null || string.IsNullOrEmpty(session.Value))
+                        continue;
+                    var account = await Validate(session.Value);
+                    if (account == null)
+                        continue;
+                    done = true;
+                    Upsert(account);
+                    SetCurrent(account.Id);
+                    tcs.TrySetResult(account);
+                    window.Close();
+                }
+            }
+            catch
+            {
+                tcs.TrySetResult(null);
+                try { window.Close(); } catch { }
+            }
+            return await tcs.Task;
+        }
+
+        public static void StartZenListener()
+        {
+            if (_listener != null)
+                return;
+            if (string.IsNullOrEmpty(PairingCode))
+                PairingCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            try
+            {
+                _listener = new HttpListener();
+                _listener.Prefixes.Add("http://127.0.0.1:8766/");
+                _listener.Start();
+                _ = Task.Run(ListenLoop);
+            }
+            catch
+            {
+                _listener = null;
+            }
+        }
+
+        private static async Task ListenLoop()
+        {
+            while (_listener is { IsListening: true })
+            {
+                HttpListenerContext ctx;
+                try { ctx = await _listener.GetContextAsync(); }
+                catch { break; }
+                _ = Task.Run(() => HandleImport(ctx));
+            }
+        }
+
+        private static async Task HandleImport(HttpListenerContext ctx)
+        {
+            var res = ctx.Response;
+            res.Headers["Access-Control-Allow-Origin"] = "*";
+            res.Headers["Access-Control-Allow-Headers"] = "content-type, x-kitty-pair";
+            res.Headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+            try
+            {
+                if (ctx.Request.HttpMethod == "OPTIONS")
+                {
+                    res.StatusCode = 204;
+                    res.Close();
+                    return;
+                }
+                if (ctx.Request.Url?.AbsolutePath != "/import" || ctx.Request.HttpMethod != "POST")
+                {
+                    await Reply(res, 404, "{\"error\":\"not found\"}");
+                    return;
+                }
+                if (ctx.Request.Headers["x-kitty-pair"] != PairingCode)
+                {
+                    await Reply(res, 403, "{\"error\":\"wrong pairing code\"}");
+                    return;
+                }
+                string body;
+                using (var reader = new StreamReader(ctx.Request.InputStream))
+                    body = await reader.ReadToEndAsync();
+                using var doc = JsonDocument.Parse(body);
+                int imported = 0;
+                if (doc.RootElement.TryGetProperty("accounts", out var list))
+                {
+                    foreach (var item in list.EnumerateArray())
+                    {
+                        string cookie = item.TryGetProperty("cookie", out var c) ? c.GetString() ?? "" : "";
+                        if (string.IsNullOrEmpty(cookie))
+                            continue;
+                        var account = await Validate(cookie) ?? new KittyAccount
+                        {
+                            Id = item.TryGetProperty("id", out var idEl) && idEl.TryGetInt64(out long id) ? id : 0,
+                            Name = item.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
+                            DisplayName = item.TryGetProperty("displayName", out var d) ? d.GetString() ?? "" : "",
+                            Avatar = item.TryGetProperty("avatar", out var av) ? av.GetString() ?? "" : "",
+                            Cookie = cookie
+                        };
+                        if (account.Id == 0 && string.IsNullOrEmpty(account.Name))
+                            continue;
+                        Upsert(account);
+                        imported++;
+                    }
+                }
+                await Reply(res, 200, "{\"imported\":" + imported + "}");
+            }
+            catch
+            {
+                try { await Reply(res, 500, "{\"error\":\"import failed\"}"); } catch { }
+            }
+        }
+
+        private static async Task Reply(HttpListenerResponse res, int status, string json)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(json);
+            res.StatusCode = status;
+            res.ContentType = "application/json";
+            res.ContentLength64 = bytes.Length;
+            await res.OutputStream.WriteAsync(bytes);
+            res.Close();
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DataBlob
+        {
+            public int cbData;
+            public IntPtr pbData;
+        }
+
+        [DllImport("crypt32.dll", SetLastError = true)]
+        private static extern bool CryptProtectData(ref DataBlob pDataIn, string? szDataDescr, IntPtr pOptionalEntropy, IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, ref DataBlob pDataOut);
+
+        [DllImport("crypt32.dll", SetLastError = true)]
+        private static extern bool CryptUnprotectData(ref DataBlob pDataIn, IntPtr ppszDataDescr, IntPtr pOptionalEntropy, IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, ref DataBlob pDataOut);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr LocalFree(IntPtr hMem);
+
+        private const int CRYPTPROTECT_UI_FORBIDDEN = 0x1;
+
+        private static string Protect(string plain)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(plain);
+            var input = new DataBlob { cbData = bytes.Length, pbData = Marshal.AllocHGlobal(bytes.Length) };
+            Marshal.Copy(bytes, 0, input.pbData, bytes.Length);
+            var output = new DataBlob();
+            try
+            {
+                if (!CryptProtectData(ref input, "kitty", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, ref output))
+                    return "";
+                byte[] result = new byte[output.cbData];
+                Marshal.Copy(output.pbData, result, 0, output.cbData);
+                return Convert.ToBase64String(result);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(input.pbData);
+                if (output.pbData != IntPtr.Zero)
+                    LocalFree(output.pbData);
+            }
+        }
+
+        private static string Unprotect(string stored)
+        {
+            if (string.IsNullOrEmpty(stored))
+                return "";
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(stored); }
+            catch { return ""; }
+            var input = new DataBlob { cbData = bytes.Length, pbData = Marshal.AllocHGlobal(bytes.Length) };
+            Marshal.Copy(bytes, 0, input.pbData, bytes.Length);
+            var output = new DataBlob();
+            try
+            {
+                if (!CryptUnprotectData(ref input, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, ref output))
+                    return "";
+                byte[] result = new byte[output.cbData];
+                Marshal.Copy(output.pbData, result, 0, output.cbData);
+                return Encoding.UTF8.GetString(result);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(input.pbData);
+                if (output.pbData != IntPtr.Zero)
+                    LocalFree(output.pbData);
+            }
+        }
+    }
+}

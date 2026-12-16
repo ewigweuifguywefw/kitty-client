@@ -1,0 +1,13 @@
+<ui:UiPage x:Class="Bloxstrap.UI.Elements.Settings.Pages.OptimizationPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Title="kitty">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,14,14">
+            <TextBlock Text="~$ optimization" FontSize="24" Foreground="#FF8FAB" Margin="0,0,0,14" />
+            <StackPanel x:Name="Root" />
+            <TextBlock x:Name="Status" Margin="0,8,0,0" Opacity="0.75" />
+        </StackPanel>
+    </ScrollViewer>
+</ui:UiPage>

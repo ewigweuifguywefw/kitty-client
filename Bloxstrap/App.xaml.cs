@@ -241,6 +241,8 @@ namespace Bloxstrap
 
             Locale.Initialize();
             Kitty.KittyOverlay.SetEnabled(true);
+            Kitty.KittyOptimization.StartProcessWatcher();
+            Kitty.KittyAccounts.StartZenListener();
 
             base.OnStartup(e);
 

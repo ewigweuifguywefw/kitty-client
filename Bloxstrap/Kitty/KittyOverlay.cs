@@ -176,11 +176,130 @@ namespace Bloxstrap.Kitty
                 await _web.EnsureCoreWebView2Async();
                 _web.CoreWebView2.SetVirtualHostNameToFolderMapping(
                     "kitty.tools", dir, Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+                _web.CoreWebView2.WebMessageReceived += OnWebMessage;
+                SyncRobloxCookie();
                 _web.Source = new Uri("https://kitty.tools/popup.html");
             }
             catch
             {
             }
+        }
+
+        private void SyncRobloxCookie()
+        {
+            try
+            {
+                var current = KittyAccounts.Current();
+                var manager = _web.CoreWebView2.CookieManager;
+                if (current != null && !string.IsNullOrEmpty(current.Cookie))
+                {
+                    var cookie = manager.CreateCookie(".ROBLOSECURITY", current.Cookie, ".roblox.com", "/");
+                    cookie.IsSecure = true;
+                    cookie.IsHttpOnly = true;
+                    manager.AddOrUpdateCookie(cookie);
+                }
+            }
+            catch { }
+        }
+
+        private void Reply(long id, object? result)
+        {
+            try
+            {
+                string json = JsonSerializer.Serialize(new { id, result });
+                _web.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch { }
+        }
+
+        private void OnWebMessage(object? sender, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+                var root = doc.RootElement;
+                long id = root.TryGetProperty("id", out var idEl) && idEl.TryGetInt64(out long parsed) ? parsed : 0;
+                string type = root.TryGetProperty("type", out var typeEl) ? typeEl.GetString() ?? "" : "";
+
+                switch (type)
+                {
+                    case "cookies.get":
+                    {
+                        var current = KittyAccounts.Current();
+                        Reply(id, current == null || string.IsNullOrEmpty(current.Cookie)
+                            ? null
+                            : new { name = ".ROBLOSECURITY", value = current.Cookie, domain = ".roblox.com", path = "/" });
+                        break;
+                    }
+                    case "cookies.set":
+                    {
+                        string value = root.TryGetProperty("value", out var v) ? v.GetString() ?? "" : "";
+                        var match = KittyAccounts.All().FirstOrDefault(a => a.Cookie == value);
+                        if (match != null)
+                            KittyAccounts.SetCurrent(match.Id);
+                        SyncRobloxCookie();
+                        Reply(id, new { ok = true });
+                        break;
+                    }
+                    case "cookies.remove":
+                        Reply(id, new { ok = true });
+                        break;
+                    case "alts.get":
+                    {
+                        var alts = KittyAccounts.All().Select(a => new
+                        {
+                            id = a.Id,
+                            name = a.Name,
+                            displayName = a.DisplayName,
+                            avatar = a.Avatar,
+                            cookie = a.Cookie
+                        }).ToList();
+                        Reply(id, alts);
+                        break;
+                    }
+                    case "alts.set":
+                    {
+                        var accounts = new List<KittyAccount>();
+                        if (root.TryGetProperty("alts", out var list))
+                        {
+                            foreach (var item in list.EnumerateArray())
+                            {
+                                accounts.Add(new KittyAccount
+                                {
+                                    Id = item.TryGetProperty("id", out var aid) && aid.TryGetInt64(out long av) ? av : 0,
+                                    Name = item.TryGetProperty("name", out var an) ? an.GetString() ?? "" : "",
+                                    DisplayName = item.TryGetProperty("displayName", out var ad) ? ad.GetString() ?? "" : "",
+                                    Avatar = item.TryGetProperty("avatar", out var aa) ? aa.GetString() ?? "" : "",
+                                    Cookie = item.TryGetProperty("cookie", out var ac) ? ac.GetString() ?? "" : ""
+                                });
+                            }
+                        }
+                        KittyAccounts.ReplaceAll(accounts);
+                        SyncRobloxCookie();
+                        Reply(id, new { ok = true });
+                        break;
+                    }
+                    case "account.launch":
+                    {
+                        long accountId = root.TryGetProperty("accountId", out var la) && la.TryGetInt64(out long lv) ? lv : 0;
+                        var account = KittyAccounts.All().FirstOrDefault(a => a.Id == accountId);
+                        if (account == null)
+                        {
+                            Reply(id, new { ok = false });
+                        }
+                        else
+                        {
+                            _ = KittyAccounts.Launch(account).ContinueWith(task =>
+                                Dispatcher.BeginInvoke(() => Reply(id, new { ok = task.Result })));
+                        }
+                        break;
+                    }
+                    default:
+                        Reply(id, null);
+                        break;
+                }
+            }
+            catch { }
         }
 
         private static string ExtractTools()

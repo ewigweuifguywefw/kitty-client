@@ -1,13 +1,44 @@
 window.browser=window.chrome=window.browser||{};
 (function(){
+let seq=0;const pending={};
+function host(type,data){return new Promise(res=>{
+ if(!window.chrome||!chrome.webview){res(null);return;}
+ const id=++seq;pending[id]=res;
+ chrome.webview.postMessage(Object.assign({id,type},data||{}));
+ setTimeout(()=>{if(pending[id]){delete pending[id];res(null);}},8000);
+});}
+if(window.chrome&&chrome.webview){
+ chrome.webview.addEventListener('message',e=>{
+  const m=e.data;if(m&&pending[m.id]){pending[m.id](m.result);delete pending[m.id];}
+ });
+}
 const store={
- get(keys){return new Promise(res=>{let out={};let list=Array.isArray(keys)?keys:(keys&&typeof keys==='object'?Object.keys(keys):[keys]);for(const k of list){try{let v=localStorage.getItem('kitty:'+k);if(v!==null)out[k]=JSON.parse(v);else if(keys&&typeof keys==='object'&&!Array.isArray(keys))out[k]=keys[k];}catch(e){}}res(out);});},
- set(obj){return new Promise(res=>{for(const k in obj){try{localStorage.setItem('kitty:'+k,JSON.stringify(obj[k]));}catch(e){}}res();});},
+ get(keys){return new Promise(async res=>{
+  let list=Array.isArray(keys)?keys:(keys&&typeof keys==='object'?Object.keys(keys):[keys]);
+  let out={};
+  for(const k of list){
+   if(k==='kittyAlts'){const alts=await host('alts.get');if(Array.isArray(alts))out[k]=alts;continue;}
+   try{let v=localStorage.getItem('kitty:'+k);if(v!==null)out[k]=JSON.parse(v);else if(keys&&typeof keys==='object'&&!Array.isArray(keys))out[k]=keys[k];}catch(e){}
+  }
+  res(out);
+ });},
+ set(obj){return new Promise(async res=>{
+  for(const k in obj){
+   if(k==='kittyAlts'){await host('alts.set',{alts:obj[k]});continue;}
+   try{localStorage.setItem('kitty:'+k,JSON.stringify(obj[k]));}catch(e){}
+  }
+  res();
+ });},
  remove(keys){return new Promise(res=>{(Array.isArray(keys)?keys:[keys]).forEach(k=>localStorage.removeItem('kitty:'+k));res();});}
 };
 browser.storage={local:store,onChanged:{addListener(){}}};
-browser.cookies={get:async()=>null,set:async()=>null,remove:async()=>null};
+browser.cookies={
+ get:async()=>host('cookies.get'),
+ set:async o=>host('cookies.set',{value:o&&o.value}),
+ remove:async()=>host('cookies.remove')
+};
 browser.permissions={request:async()=>true,contains:async()=>true};
 browser.tabs={query:async()=>[],reload:async()=>{},create:async o=>{window.open(o.url);}};
 browser.runtime={getURL:p=>p,sendMessage:async()=>null,onMessage:{addListener(){}}};
+window.kittyLaunchAccount=id=>host('account.launch',{accountId:id});
 })();
