@@ -1,4 +1,4 @@
-﻿using Bloxstrap.UI.ViewModels.Dialogs;
+using Bloxstrap.UI.ViewModels.Dialogs;
 using Bloxstrap.UI.ViewModels.Installer;
 using SimpleFeedReader;
 using System;
@@ -25,7 +25,7 @@ namespace Bloxstrap.UI.Elements.Dialogs
     {
         public NextAction CloseAction = NextAction.Terminate;
 
-        private LaunchMenuViewModel ViewModel = new(App.Settings.Prop.ShowNewsfeed);
+        private LaunchMenuViewModel ViewModel = new(false);
 
         public LaunchMenuDialog()
         {
@@ -35,19 +35,11 @@ namespace Bloxstrap.UI.Elements.Dialogs
                 Close();
             };
 
-            if (App.Settings.Prop.ShowNewsfeed)
-                LoadNews();
-
             DataContext = ViewModel;
 
             InitializeComponent();
 
-            string logoFilename = "WordmarkDark.png";
-
-            if (App.Settings.Prop.Theme.GetFinal() == Theme.Light)
-                logoFilename = "WordmarkLight.png";
-
-            Logo.Source = new BitmapImage(new Uri($"pack://application:,,,/Resources/{logoFilename}"));
+            Logo.Source = new BitmapImage(new Uri("pack://application:,,,/Resources/KittyLogo.png"));
         }
 
         public async void LoadNews()

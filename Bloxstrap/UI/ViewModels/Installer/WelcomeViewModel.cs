@@ -1,12 +1,12 @@
-﻿namespace Bloxstrap.UI.ViewModels.Installer
+namespace Bloxstrap.UI.ViewModels.Installer
 {
     public class WelcomeViewModel : NotifyPropertyChangedViewModel
     {
         // formatting is done here instead of in xaml, it's just a bit easier
         public string MainText => String.Format(
             Strings.Installer_Welcome_MainText,
-            "[github.com/selvoxel/corestrap](https://github.com/selvoxel/corestrap)",
-            "[corestrap.app](https://corestrap.app)"
+            "[github.com/ewigweuifguywefw/kitty-client](https://github.com/ewigweuifguywefw/kitty-client)",
+            "kitty"
         );
 
         public string VersionNotice { get; private set; } = "";
