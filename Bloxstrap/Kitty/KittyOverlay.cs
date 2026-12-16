@@ -45,6 +45,7 @@ namespace Bloxstrap.Kitty
         private static KittyOverlayWindow? _window;
         private static bool _desiredOpen;
         private static Timer? _focusTimer;
+        private static Mutex? _ownerMutex;
 
         public static bool Enabled { get; private set; }
 
@@ -52,6 +53,8 @@ namespace Bloxstrap.Kitty
         {
             if (enabled && _hook == IntPtr.Zero)
             {
+                _ownerMutex ??= new Mutex(true, "kitty-overlay-owner", out bool owner);
+                if (!owner) { Enabled = false; return; }
                 _proc = HookCallback;
                 _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
                 Enabled = _hook != IntPtr.Zero;
@@ -141,7 +144,7 @@ namespace Bloxstrap.Kitty
             {
                 _desiredOpen = true;
                 Show(ForegroundMode() ?? "menu");
-                _focusTimer ??= new Timer(_ => CheckFocus(), null, 400, 400);
+                _focusTimer ??= new Timer(_ => CheckFocus(), null, 1000, 1000);
             }
         }
 
@@ -183,7 +186,7 @@ namespace Bloxstrap.Kitty
             }
             _window ??= new KittyOverlayWindow(mode);
             _desiredOpen = true;
-            _focusTimer ??= new Timer(_ => CheckFocus(), null, 400, 400);
+            _focusTimer ??= new Timer(_ => CheckFocus(), null, 1000, 1000);
             _window.Show();
             _window.Activate();
             _window.Focus();
@@ -192,6 +195,8 @@ namespace Bloxstrap.Kitty
         public static void Hide()
         {
             _desiredOpen = false;
+            _focusTimer?.Dispose();
+            _focusTimer = null;
             var dispatcher = Application.Current?.Dispatcher;
             if (dispatcher != null && !dispatcher.CheckAccess())
             {

@@ -56,9 +56,10 @@ namespace Bloxstrap.UI.Elements.Dialogs
             if (iconFilename is null)
                 IconImage.Visibility = Visibility.Collapsed;
             else
-                IconImage.Source = new BitmapImage(new Uri($"pack://application:,,,/Resources/MessageBox/{iconFilename}.png"));
+                IconImage.Source = new BitmapImage(new Uri("pack://application:,,,/Resources/KittyLogo.png"));
 
             Title = App.ProjectName;
+            message = message.ToLowerInvariant();
             MessageTextBlock.Text = message;
             MessageTextBlock.MarkdownText = message;
             ButtonOne.Visibility = Visibility.Collapsed;
@@ -110,13 +111,9 @@ namespace Bloxstrap.UI.Elements.Dialogs
             else if (textWidth > Width)
                 Width = textWidth;
 
-            sound?.Play();
+            
 
-            Loaded += delegate
-            {
-                var hWnd = new WindowInteropHelper(this).Handle;
-                PInvoke.FlashWindow((HWND)hWnd, true);
-            };
+
         }
 
         // reuse existing strings
@@ -141,7 +138,7 @@ namespace Bloxstrap.UI.Elements.Dialogs
         public void SetButton(Button button, MessageBoxResult result)
         {
             button.Visibility = Visibility.Visible;
-            button.Content = GetTextForResult(result);
+            button.Content = GetTextForResult(result).ToLowerInvariant();
             button.Click += (_, _) =>
             {
                 Result = result;

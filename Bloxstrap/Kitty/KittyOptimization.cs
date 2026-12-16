@@ -245,11 +245,14 @@ namespace Bloxstrap.Kitty
         }
 
         private static bool _watcherStarted;
+        private static Mutex? _ownerMutex;
 
         public static void StartProcessWatcher()
         {
             if (_watcherStarted)
                 return;
+            _ownerMutex ??= new Mutex(true, "kitty-optimization-owner", out bool owner);
+            if (!owner) return;
             _watcherStarted = true;
             _ = Task.Run(async () =>
             {
@@ -259,7 +262,8 @@ namespace Bloxstrap.Kitty
                     try
                     {
                         var s = LoadSettings();
-                        foreach (var proc in Process.GetProcessesByName("RobloxPlayerBeta"))
+                        var robloxProcesses = Process.GetProcessesByName("RobloxPlayerBeta");
+                        foreach (var proc in robloxProcesses)
                         {
                             if (!seen.Add(proc.Id))
                                 continue;
@@ -267,7 +271,7 @@ namespace Bloxstrap.Kitty
                             {
                                 proc.PriorityClass = s.Priority switch
                                 {
-                                    "high" => ProcessPriorityClass.High,
+                                    "high" => robloxProcesses.Length > 1 ? ProcessPriorityClass.AboveNormal : ProcessPriorityClass.High,
                                     "above normal" => ProcessPriorityClass.AboveNormal,
                                     "below normal" => ProcessPriorityClass.BelowNormal,
                                     _ => ProcessPriorityClass.Normal
@@ -284,7 +288,7 @@ namespace Bloxstrap.Kitty
                         });
                     }
                     catch { }
-                    await Task.Delay(3000);
+                    await Task.Delay(5000);
                 }
             });
         }

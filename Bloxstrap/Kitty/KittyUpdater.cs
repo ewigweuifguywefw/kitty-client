@@ -79,9 +79,9 @@ namespace Bloxstrap.Kitty
                         nightlyNewer = buildStamp > App.KittyBuildStamp;
                         if (nightlyNewer) remoteStamp = buildStamp;
                     }
-                    else Log("no successful build sha found, trusting nightly artifact");
+                    else { Log("no successful build sha found"); nightlyNewer = false; }
                 }
-                catch (Exception ex) { Log($"build verify failed, trusting nightly: {ex.Message}"); }
+                catch (Exception ex) { Log($"build verify failed: {ex.Message}"); nightlyNewer = false; }
             }
 
             if (!releaseNewer && !nightlyNewer)
@@ -107,11 +107,11 @@ namespace Bloxstrap.Kitty
 
                 File.Copy(Paths.Process, downloadLocation, true);
     #else
-                Directory.CreateDirectory(Paths.TempUpdates);
-                string downloadLocation = Path.Combine(Paths.TempUpdates, "kitty.exe");
-                string stampFile = Path.Combine(Paths.TempUpdates, "kitty.stamp");
-                bool cached = File.Exists(downloadLocation) && File.Exists(stampFile) &&
-                    (await File.ReadAllTextAsync(stampFile)).Trim() == version;
+                string updateDir = Path.Combine(Paths.TempUpdates, version + "-" + Process.GetCurrentProcess().Id);
+                Directory.CreateDirectory(updateDir);
+                string downloadLocation = Path.Combine(updateDir, "kitty.exe");
+                string stampFile = Path.Combine(updateDir, "kitty.stamp");
+                bool cached = false;
 
                 if (!cached)
                 {
@@ -127,15 +127,39 @@ namespace Bloxstrap.Kitty
                     }
                     else
                     {
-                        string zipLocation = Path.Combine(Paths.TempUpdates, "kitty.zip");
-                        var response = await App.HttpClient.GetAsync($"https://nightly.link/{App.ProjectRepository}/workflows/build/main/kitty.zip");
-                        response.EnsureSuccessStatusCode();
-                        await using (var zipStream = new FileStream(zipLocation, FileMode.Create, FileAccess.Write))
-                            await response.Content.CopyToAsync(zipStream);
+                        string zipLocation = Path.Combine(updateDir, "kitty.zip");
+                        Exception? downloadError = null;
+                        for (int attempt = 0; attempt < 3; attempt++)
+                        {
+                            try
+                            {
+                                using var response = await App.HttpClient.GetAsync($"https://nightly.link/{App.ProjectRepository}/workflows/build/main/kitty.zip");
+                                response.EnsureSuccessStatusCode();
+                                await using var zipStream = new FileStream(zipLocation, FileMode.Create, FileAccess.Write);
+                                await response.Content.CopyToAsync(zipStream);
+                                downloadError = null;
+                                break;
+                            }
+                            catch (Exception ex)
+                            {
+                                downloadError = ex;
+                                Log($"download attempt {attempt + 1} failed: {ex.Message}");
+                                await Task.Delay(1000);
+                            }
+                        }
+                        if (downloadError != null) throw downloadError;
                         using var archive = System.IO.Compression.ZipFile.OpenRead(zipLocation);
                         var entry = archive.Entries.FirstOrDefault(e => e.Name.Equals("kitty.exe", StringComparison.OrdinalIgnoreCase))
                             ?? throw new InvalidDataException("kitty.exe missing from update");
                         entry.ExtractToFile(downloadLocation, true);
+                    }
+                    var exeInfo = new FileInfo(downloadLocation);
+                    if (!exeInfo.Exists || exeInfo.Length < 10_000_000)
+                        throw new InvalidDataException("update download incomplete");
+                    await using (var exeStream = File.OpenRead(downloadLocation))
+                    {
+                        if (exeStream.ReadByte() != 'M' || exeStream.ReadByte() != 'Z')
+                            throw new InvalidDataException("update download invalid");
                     }
                     await File.WriteAllTextAsync(stampFile, version);
                 }
@@ -162,7 +186,9 @@ namespace Bloxstrap.Kitty
 
                 new InterProcessLock("AutoUpdater");
             
-                Process.Start(startInfo);
+                var started = Process.Start(startInfo);
+                if (started == null)
+                    throw new InvalidOperationException("update did not start");
 
                 return true;
             }
@@ -171,12 +197,11 @@ namespace Bloxstrap.Kitty
                 App.Logger.WriteLine(LOG_IDENT, "An exception occurred when running the auto-updater");
                 App.Logger.WriteException(LOG_IDENT, ex);
 
+                Log($"update failed: {ex.Message}");
                 Application.Current?.Dispatcher.Invoke(() => Frontend.ShowMessageBox(
-                    string.Format(Strings.Bootstrapper_AutoUpdateFailed, version),
-                    MessageBoxImage.Information
+                    "update failed",
+                    MessageBoxImage.None
                 ));
-
-                Utilities.ShellExecute(StaticContent.DownloadURL);
             }
 
             return false;

@@ -46,6 +46,9 @@ namespace Bloxstrap.Kitty
         private static System.Drawing.Icon? _iconObj;
 
         private static Timer? _timer;
+        private static Mutex? _ownerMutex;
+        private static readonly HashSet<IntPtr> _styled = new();
+        private static Dictionary<string,string>? _titles;
         private static string TitlesFile => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kitty", "titles.json");
 
@@ -53,9 +56,10 @@ namespace Bloxstrap.Kitty
         {
             try
             {
-                if (!File.Exists(TitlesFile)) return null;
-                var titles = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(TitlesFile));
-                return titles != null && titles.TryGetValue(hWnd.ToInt64().ToString(), out string? title) ? title : null;
+                _titles ??= File.Exists(TitlesFile)
+                    ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(TitlesFile)) ?? new()
+                    : new();
+                return _titles.TryGetValue(hWnd.ToInt64().ToString(), out string? title) ? title : null;
             }
             catch { return null; }
         }
@@ -65,18 +69,21 @@ namespace Bloxstrap.Kitty
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(TitlesFile)!);
-                var titles = new Dictionary<string, string>();
-                if (File.Exists(TitlesFile))
-                    titles = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(TitlesFile)) ?? titles;
-                titles[hWnd.ToInt64().ToString()] = title;
-                File.WriteAllText(TitlesFile, JsonSerializer.Serialize(titles));
+                _titles ??= File.Exists(TitlesFile)
+                    ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(TitlesFile)) ?? new()
+                    : new();
+                if (_titles.TryGetValue(hWnd.ToInt64().ToString(), out string? old) && old == title) return;
+                _titles[hWnd.ToInt64().ToString()] = title;
+                File.WriteAllText(TitlesFile, JsonSerializer.Serialize(_titles));
             }
             catch { }
         }
 
         public static void Start()
         {
-            _timer ??= new Timer(_ => Apply(), null, 300, 1000);
+            _ownerMutex ??= new Mutex(true, "kitty-title-owner", out bool owner);
+            if (!owner) return;
+            _timer ??= new Timer(_ => Apply(), null, 300, 2500);
         }
 
         private static void Apply()
@@ -106,7 +113,10 @@ namespace Bloxstrap.Kitty
                         {
                             RecordOriginalTitle(hWnd, current);
                             SetWindowText(hWnd, "kitty");
+                            _styled.Remove(hWnd);
                         }
+                        if (_styled.Contains(hWnd))
+                            return true;
                         if (_icon == IntPtr.Zero)
                         {
                             try { _iconObj = System.Drawing.Icon.ExtractAssociatedIcon(Paths.Process); _icon = _iconObj?.Handle ?? IntPtr.Zero; }
@@ -132,6 +142,7 @@ namespace Bloxstrap.Kitty
                             : pids.Contains(pid);
                         if (robloxWindow)
                             MakeBorderless(hWnd);
+                        _styled.Add(hWnd);
                     }
                     return true;
                 }, IntPtr.Zero);
