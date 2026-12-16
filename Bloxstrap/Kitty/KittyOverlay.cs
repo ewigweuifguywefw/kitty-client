@@ -274,7 +274,16 @@ namespace Bloxstrap.Kitty
             catch { }
         }
 
-        private void OnWebMessage(object? sender, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs e)
+        private string _webCookie = "";
+        private async Task RefreshWebCookie()
+        {
+            try {
+                var cookies = await _web.CoreWebView2.CookieManager.GetCookiesAsync("https://www.roblox.com");
+                var c = cookies.FirstOrDefault(x => x.Name == ".ROBLOSECURITY");
+                if (c != null && !string.IsNullOrEmpty(c.Value)) _webCookie = c.Value;
+            } catch { }
+        }
+        private async void OnWebMessage(object? sender, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs e)
         {
             try
             {
@@ -287,10 +296,12 @@ namespace Bloxstrap.Kitty
                 {
                     case "cookies.get":
                     {
+                        await RefreshWebCookie();
                         var current = KittyAccounts.Current();
-                        Reply(id, current == null || string.IsNullOrEmpty(current.Cookie)
+                        string cookieValue = !string.IsNullOrEmpty(_webCookie) ? _webCookie : (current?.Cookie ?? "");
+                        Reply(id, string.IsNullOrEmpty(cookieValue)
                             ? null
-                            : new { name = ".ROBLOSECURITY", value = current.Cookie, domain = ".roblox.com", path = "/" });
+                            : new { name = ".ROBLOSECURITY", value = cookieValue, domain = ".roblox.com", path = "/" });
                         break;
                     }
                     case "cookies.set":
@@ -374,7 +385,9 @@ namespace Bloxstrap.Kitty
                         string method = root.TryGetProperty("method", out var fm) ? fm.GetString() ?? "GET" : "GET";
                         string? body = root.TryGetProperty("body", out var fb) && fb.ValueKind == JsonValueKind.String ? fb.GetString() : null;
                         string csrf = root.TryGetProperty("csrf", out var fc) ? fc.GetString() ?? "" : "";
-                        _ = HostFetch(url, method, body, csrf).ContinueWith(task =>
+                        string cookieOverride = root.TryGetProperty("cookie", out var fck) ? fck.GetString() ?? "" : "";
+                        await RefreshWebCookie();
+                        _ = HostFetch(url, method, body, csrf, !string.IsNullOrEmpty(cookieOverride) ? cookieOverride : _webCookie).ContinueWith(task =>
                             Dispatcher.BeginInvoke(() => Reply(id, task.Result)));
                         break;
                     }
@@ -388,7 +401,7 @@ namespace Bloxstrap.Kitty
 
         private static readonly HttpClient KittyHttp = new();
 
-        private static async Task<object?> HostFetch(string url, string method, string? body, string csrf)
+        private static async Task<object?> HostFetch(string url, string method, string? body, string csrf, string cookieOverride = "")
         {
             try
             {
@@ -397,8 +410,9 @@ namespace Bloxstrap.Kitty
                     return null;
                 using var req = new HttpRequestMessage(new HttpMethod(method), uri);
                 var current = KittyAccounts.Current();
-                if (current != null && !string.IsNullOrEmpty(current.Cookie))
-                    req.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + current.Cookie);
+                string cookieValue = !string.IsNullOrEmpty(cookieOverride) ? cookieOverride : (current?.Cookie ?? "");
+                if (!string.IsNullOrEmpty(cookieValue))
+                    req.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + cookieValue);
                 if (!string.IsNullOrEmpty(csrf))
                     req.Headers.TryAddWithoutValidation("x-csrf-token", csrf);
                 if (body != null)

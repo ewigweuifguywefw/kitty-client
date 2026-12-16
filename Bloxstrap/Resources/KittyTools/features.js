@@ -61,6 +61,15 @@
           const d2 = await window.kittyHostFetch(url, opts);
           if (d2) { if(d2.csrf)csrfToken=d2.csrf; res={ok:d2.status>=200&&d2.status<300,status:d2.status,headers:{get:h=>String(h).toLowerCase()==="x-csrf-token"?(d2.csrf||null):null},json:async()=>JSON.parse(d2.text||"null"),text:async()=>d2.text||""}; }
         }
+        if (res.status === 401 && api && api.cookies) {
+          try {
+            const c = await api.cookies.get({url: "https://www.roblox.com/", name: ".ROBLOSECURITY"});
+            if (c && c.value) {
+              const d3 = await window.kittyHostFetch(url, {...opts, cookie: c.value});
+              if (d3) { if(d3.csrf)csrfToken=d3.csrf; res={ok:d3.status>=200&&d3.status<300,status:d3.status,headers:{get:h=>String(h).toLowerCase()==="x-csrf-token"?(d3.csrf||null):null},json:async()=>JSON.parse(d3.text||"null"),text:async()=>d3.text||""}; }
+            }
+          } catch (e) {}
+        }
         return res;
       }
     }
@@ -234,7 +243,7 @@
       throw lastError || new Error("render failed");
     } catch (e) {
       if (seq !== sbPreviewSeq) return;
-      state.textContent = /401|403/.test(String(e && e.message)) ? "log in on roblox for preview" : "preview could not render " + String(e && e.message || "");
+      state.textContent = /401|403/.test(String(e && e.message)) ? "add your account in kitty accounts for preview" : "preview could not render " + String(e && e.message || "");
     }
   }
   function queuePreview() {
@@ -416,7 +425,7 @@
       }
       authFetch("https://avatar.roblox.com/v1/avatar/redraw-thumbnail", {method: "POST"}).catch(() => {});
     } catch (e) {
-      sbNote(/401|403/.test(String(e && e.message)) ? "not logged in on roblox in this browser" : "could not apply, roblox said " + String(e && e.message || "no"));
+      sbNote(/401|403/.test(String(e && e.message)) ? "no account saved in kitty yet" : "could not apply, roblox said " + String(e && e.message || "no"));
     }
   }
   $("sbApply").addEventListener("click", applySandbox);
@@ -457,7 +466,7 @@
       sbNote("loaded " + sandbox.length + " items ♡");
     } catch (e) {
       const msg = String(e && e.message || e);
-      sbNote(/401|403/.test(msg) ? "not logged in on roblox in this browser, log in and try again" : "could not load your outfit (" + msg + "), try again");
+      sbNote(/401|403/.test(msg) ? "no account saved in kitty yet, add it in accounts and try again" : "could not load your outfit (" + msg + "), try again");
     }
   });
   async function copyOutfit() {
@@ -586,7 +595,7 @@
       $("altCurrent").textContent = "you are " + me.displayName + " (@" + me.name + ")";
     } catch (e) {
       me = null;
-      $("altCurrent").textContent = "not logged in on roblox in this browser";
+      $("altCurrent").textContent = "no account saved in kitty yet";
     }
     $("altList").innerHTML = alts.length ? alts.map((alt, i) =>
       '<div class="altCard">' + (alt.avatar ? '<img src="' + esc(alt.avatar) + '" alt="">' : "") +
@@ -609,11 +618,11 @@
     } catch (e) { return false; }
   }
   async function readCookie() {
-    if (!api || !api.cookies) throw new Error("cookies api unavailable in this browser");
+    if (!api || !api.cookies) throw new Error("account session unavailable");
     let cookie = null;
     try { cookie = await api.cookies.get({url: "https://www.roblox.com/", name: ".ROBLOSECURITY"}); }
-    catch (e) { throw new Error("cookie read blocked, allow cookies for roblox.com in zen site settings"); }
-    if (!cookie || !cookie.value) throw new Error("no roblox session cookie found, log in on roblox.com in zen first");
+    catch (e) { throw new Error("could not read your kitty account session"); }
+    if (!cookie || !cookie.value) throw new Error("no account saved in kitty yet, add it in accounts first");
     return cookie.value;
   }
   function altPayload() {
@@ -668,7 +677,7 @@
   $("altSave").addEventListener("click", async () => {
     try {
       if (!await ensureCookiePermission()) { $("altCurrent").textContent = "cookies permission denied, allow it and try again"; return; }
-      const user = await currentUser().catch(() => { throw new Error("not logged in on roblox in zen"); });
+      const user = await currentUser().catch(() => { throw new Error("no account saved in kitty yet"); });
       const cookie = await readCookie();
       const avatar = await thumbUrl("users/avatar-headshot", [user.id]);
       alts = alts.filter((x) => x.id !== user.id);
