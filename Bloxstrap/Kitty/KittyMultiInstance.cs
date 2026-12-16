@@ -3,36 +3,39 @@ namespace Bloxstrap.Kitty
 {
     public static class KittyMultiInstance
     {
-        private static Thread? _thread;
-        private static ManualResetEventSlim? _stop;
         public static bool Enabled => App.Settings.Prop.MultiInstance;
         public static void SetEnabled(bool on)
         {
             App.Settings.Prop.MultiInstance = on;
             try { App.Settings.Save(); } catch { }
-            if (on) Start(); else Stop();
+            if (on) Start();
         }
         public static void Start()
         {
-            if (_thread != null && _thread.IsAlive) return;
-            _stop = new ManualResetEventSlim(false);
-            var stop = _stop;
-            _thread = new Thread(() =>
+            try
             {
-                try
+                if (Mutex.TryOpenExisting("kitty_multi_instance_holder", out var existing))
                 {
-                    using var mutex = new Mutex(true, "ROBLOX_singletonMutex", out _);
-                    stop.Wait();
-                    try { mutex.ReleaseMutex(); } catch { }
+                    existing.Dispose();
+                    return;
                 }
-                catch { }
-            }) { IsBackground = true, Name = "kitty-multi-instance" };
-            _thread.Start();
+                Process.Start(new ProcessStartInfo(Paths.Process, "--kitty-hold")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                });
+            }
+            catch { }
         }
-        public static void Stop()
+        public static void Hold()
         {
-            try { _stop?.Set(); } catch { }
-            _thread = null;
+            using var holder = new Mutex(true, "kitty_multi_instance_holder", out bool created);
+            if (!created)
+                return;
+            using var mutex = new Mutex(false, "ROBLOX_singletonMutex");
+            try { mutex.WaitOne(); } catch (AbandonedMutexException) { }
+            Thread.Sleep(Timeout.Infinite);
         }
     }
 }

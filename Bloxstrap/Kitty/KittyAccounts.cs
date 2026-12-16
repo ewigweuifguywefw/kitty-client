@@ -277,6 +277,7 @@ namespace Bloxstrap.Kitty
                     LastLaunchError = "roblox ticket failed, try again";
                 return false;
             }
+            if (App.Settings.Prop.MultiInstance) KittyMultiInstance.Start();
             SetCurrent(account.Id);
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             long tracker = RandomNumberGenerator.GetInt32(10000000, 200000000);
@@ -300,8 +301,12 @@ namespace Bloxstrap.Kitty
             var cookies = new HashSet<string>();
             try
             {
-                string dat = Path.Combine(Paths.LocalAppData, "Roblox", "LocalStorage", "RobloxCookies.dat");
-                if (File.Exists(dat))
+                var datFiles = new List<string>();
+                foreach (string root in new[] { Path.Combine(Paths.LocalAppData, "Roblox"), Path.Combine(Paths.LocalAppData, "Packages") })
+                {
+                    try { if (Directory.Exists(root)) datFiles.AddRange(Directory.EnumerateFiles(root, "RobloxCookies.dat", SearchOption.AllDirectories)); } catch { }
+                }
+                foreach (string dat in datFiles)
                 {
                     byte[] plain = ProtectedData.Unprotect(File.ReadAllBytes(dat), null, DataProtectionScope.CurrentUser);
                     string text = Encoding.UTF8.GetString(plain);
@@ -315,7 +320,9 @@ namespace Bloxstrap.Kitty
             foreach (string folder in new[]
             {
                 Path.Combine(Paths.LocalAppData, "Roblox", "UniversalApp", "WebView2"),
-                Path.Combine(Paths.LocalAppData, "Roblox", "RobloxStudio", "WebView2")
+                Path.Combine(Paths.LocalAppData, "Roblox", "RobloxStudio", "WebView2"),
+                Path.Combine(Paths.LocalAppData, "Roblox", "UniversalApp", "EBWebView"),
+                Path.Combine(Paths.LocalAppData, "Roblox", "LocalStorage")
             })
             {
                 if (!Directory.Exists(folder)) continue;
@@ -387,7 +394,8 @@ namespace Bloxstrap.Kitty
                         continue;
                     done = true;
                     Upsert(account);
-                    SetCurrent(account.Id);
+                    if (App.Settings.Prop.MultiInstance) KittyMultiInstance.Start();
+            SetCurrent(account.Id);
                     tcs.TrySetResult(account);
                     window.Close();
                 }

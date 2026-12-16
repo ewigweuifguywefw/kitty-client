@@ -21,7 +21,7 @@ namespace Bloxstrap
 #endif
         public const string ProjectOwner = "bless";
         public const string ProjectRepository = "ewigweuifguywefw/kitty-client";
-        public const long KittyBuildStamp = 2026121629;
+        public const long KittyBuildStamp = 2026121630;
 
         public const string RobloxPlayerAppName = "RobloxPlayerBeta";
         public const string RobloxStudioAppName = "RobloxStudioBeta";
@@ -240,6 +240,11 @@ namespace Bloxstrap
         {
             const string LOG_IDENT = "App::OnStartup";
 
+            if (e.Args.Contains("--kitty-hold"))
+            {
+                Kitty.KittyMultiInstance.Hold();
+                return;
+            }
             try { Kitty.KittyLoading.Show(); } catch { }
             Locale.Initialize();
             Task.Run(() =>

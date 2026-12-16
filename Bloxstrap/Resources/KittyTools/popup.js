@@ -434,15 +434,15 @@ document.querySelectorAll("nav button").forEach((b) => {
   b.addEventListener("click", () => switchTab(b.dataset.tab));
 });
 const kittyMode = new URLSearchParams(location.search).get("mode");
-const kittyTabs = kittyMode === "game" ? ["trade", "limiteds", "account", "scan"]
-  : kittyMode === "menu" ? ["sandbox", "alts", "vault", "customize"] : null;
-if (kittyTabs) {
-  document.querySelectorAll("nav button").forEach((b) => {
-    if (!kittyTabs.includes(b.dataset.tab)) b.remove();
-  });
-  document.querySelector("nav").style.gridTemplateColumns = "repeat(" + kittyTabs.length + ",1fr)";
-  switchTab(kittyTabs[0]);
-}
+const kittyOrder = kittyMode === "menu"
+  ? ["sandbox", "alts", "vault", "customize", "trade", "limiteds", "account", "scan"]
+  : ["trade", "limiteds", "account", "scan", "sandbox", "alts", "vault", "customize"];
+const kittyNav = document.querySelector("nav");
+kittyOrder.forEach((name) => {
+  const b = kittyNav.querySelector("[data-tab=" + name + "]");
+  if (b) kittyNav.appendChild(b);
+});
+switchTab(kittyOrder[0]);
 
 renderTrade();
 
