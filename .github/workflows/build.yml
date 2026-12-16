@@ -1,15 +1,15 @@
 name: build
 on: [push, workflow_dispatch]
 jobs:
-build:
-runs-on: windows-latest
-steps:
-- uses: actions/checkout@v4
-- uses: actions/setup-dotnet@v4
-with:
-dotnet-version: 6.0.x
-- run: dotnet publish Bloxstrap/Bloxstrap.csproj -c Release -r win-x64 --self-contained false -o publish
-- uses: actions/upload-artifact@v4
-with:
-name: kitty
-path: publish
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+      - run: dotnet publish Bloxstrap/Bloxstrap.csproj -c Release -r win-x64 --self-contained false -o publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kitty
+          path: publish
