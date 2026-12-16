@@ -355,10 +355,13 @@ async function scanInventory(userId){
   return inv;
 }
 async function scanServerInfo(placeId,jobId){
-  let cursor="";
-  for(let page=0;page<10;page++){
-    const d=await fetchJson("https://games.roproxy.com/v1/games/"+placeId+"/servers/Public?limit=100&sortOrder=Desc"+(cursor?"&cursor="+encodeURIComponent(cursor):""));
-    const found=(d.data||[]).find(s=>!jobId||s.id===jobId);
+  let cursor="",lastErr="";
+  for(let page=0;page<20;page++){
+    const path="/v1/games/"+placeId+"/servers/Public?limit=100&sortOrder=Desc"+(cursor?"&cursor="+encodeURIComponent(cursor):"");
+    let d=null;
+    if(window.kittyHostFetch){try{const hd=await window.kittyHostFetch("https://games.roblox.com"+path,{method:"GET"});if(hd&&hd.status>=200&&hd.status<300)d=JSON.parse(hd.text||"{}");else lastErr="roblox "+(hd?hd.status:"no answer");}catch(e){lastErr=String(e&&e.message||e);}}
+    if(!d){try{d=await fetchJson("https://games.roproxy.com"+path);}catch(e){throw new Error(lastErr||String(e&&e.message||e));}}
+    const found=(d.data||[]).find(s=>!jobId||s.id.toLowerCase()===jobId.toLowerCase());
     if(found)return found;
     if(!d.nextPageCursor)break;cursor=d.nextPageCursor;
   }
@@ -367,7 +370,7 @@ async function scanServerInfo(placeId,jobId){
 function scanParse(text){
   const place=(text.match(/games\/(\d+)/)||text.match(/placeId[=\/](\d+)/)||[])[1]||"";
   const job=(text.match(/gameInstanceId=([0-9a-f-]{36})/i)||text.match(/\b([0-9a-f]{8}-[0-9a-f-]{27})\b/i)||[])[1]||"";
-  const names=[...new Set(text.split(/[\s,;]+/).map(x=>x.trim().replace(/^@/,"")).filter(x=>/^[A-Za-z0-9_]{3,20}$/.test(x)&&!/^\d+$/.test(x)||/^\d{5,}$/.test(x)))].slice(0,100);
+  const clean=text.replace(/https?:\/\/\S+/gi," ");const names=[...new Set(clean.split(/[\s,;]+/).map(x=>x.trim().replace(/^@/,"")).filter(x=>/^[A-Za-z0-9_]{3,20}$/.test(x)&&!/^\d+$/.test(x)||/^\d{5,}$/.test(x)))].slice(0,100);
   return {place,job,names};
 }
 async function runScan(){
@@ -377,7 +380,7 @@ async function runScan(){
   if(parsed.place){
     note.textContent="checking server...";
     try{const s=await scanServerInfo(parsed.place,parsed.job);note.textContent=s?("server found · "+s.playing+"/"+s.maxPlayers+" players · roblox hides names, paste usernames to scan"):"server not found in public list";}
-    catch(e){note.textContent="could not check server";}
+    catch(e){note.textContent="could not check server · "+(e&&e.message||e);}
     if(!parsed.names.length)return;
   }
   if(!parsed.names.length){note.textContent="paste usernames or user ids first";return;}
