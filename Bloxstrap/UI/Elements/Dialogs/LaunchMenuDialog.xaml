@@ -12,7 +12,6 @@
         mc:Ignorable="d"
         Title="kitty"
         MinWidth="0"
-        MinHeight="0"
         MinHeight="460"
         SizeToContent="WidthAndHeight"
         ResizeMode="NoResize"
