@@ -204,36 +204,91 @@ namespace Bloxstrap.Kitty
             }
         }
 
-        public static async Task<string?> AuthTicket(string cookie)
+        public static string LastLaunchError { get; private set; } = "";
+
+        public static async Task<string?> AuthTicket(string cookie, KittyAccount? account = null)
         {
             string? csrf = null;
-            for (int attempt = 0; attempt < 2; attempt++)
+            for (int attempt = 0; attempt < 3; attempt++)
             {
-                using var req = Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie);
+                using var req = Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket/", cookie);
+                req.Headers.TryAddWithoutValidation("Origin", "https://www.roblox.com");
                 if (csrf != null)
                     req.Headers.TryAddWithoutValidation("x-csrf-token", csrf);
-                req.Content = new StringContent("");
+                req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
                 using var res = await _http.SendAsync(req);
+                if (account != null && res.Headers.TryGetValues("Set-Cookie", out var setCookies))
+                {
+                    foreach (string header in setCookies)
+                    {
+                        var match = Regex.Match(header, @"\.ROBLOSECURITY=([^;]+)");
+                        if (match.Success && match.Groups[1].Value.Length > 100)
+                        {
+                            account.Cookie = match.Groups[1].Value;
+                            Upsert(account);
+                        }
+                    }
+                }
                 if (res.Headers.TryGetValues("rbx-authentication-ticket", out var values))
-                    return values.FirstOrDefault();
+                {
+                    string? ticket = values.FirstOrDefault();
+                    if (!string.IsNullOrEmpty(ticket))
+                        return ticket;
+                }
                 if (res.Headers.TryGetValues("x-csrf-token", out var tokens))
+                {
                     csrf = tokens.FirstOrDefault();
-                else
-                    return null;
+                    continue;
+                }
+                LastLaunchError = (int)res.StatusCode == 401 || (int)res.StatusCode == 403
+                    ? "session dead, log in again"
+                    : "roblox ticket failed (" + (int)res.StatusCode + ")";
+                return null;
             }
+            LastLaunchError = "roblox ticket failed, try again";
             return null;
         }
 
         public static async Task<bool> Launch(KittyAccount account)
         {
-            string? ticket = await AuthTicket(account.Cookie);
-            if (string.IsNullOrEmpty(ticket))
+            LastLaunchError = "";
+            if (string.IsNullOrEmpty(account.Cookie))
+            {
+                LastLaunchError = "no session saved, log in again";
                 return false;
+            }
+            var validated = await Validate(account.Cookie);
+            if (validated == null)
+            {
+                LastLaunchError = "session dead, log in again";
+                return false;
+            }
+            if (validated.Id != account.Id)
+            {
+                LastLaunchError = "saved session is @" + validated.Name + ", not @" + account.Name;
+                return false;
+            }
+            string? ticket = await AuthTicket(account.Cookie, account);
+            if (string.IsNullOrEmpty(ticket))
+            {
+                if (string.IsNullOrEmpty(LastLaunchError))
+                    LastLaunchError = "roblox ticket failed, try again";
+                return false;
+            }
             SetCurrent(account.Id);
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            string uri = $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{now}+placelauncherurl:https%3A%2F%2Fwww.roblox.com%2Fhome";
-            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
-            return true;
+            long tracker = RandomNumberGenerator.GetInt32(10000000, 200000000);
+            string uri = $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{now}+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us+channel:";
+            try
+            {
+                Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastLaunchError = "could not open roblox: " + ex.Message;
+                return false;
+            }
         }
 
         public static async Task<KittyAccount?> LoginWithBrowser(Window owner)

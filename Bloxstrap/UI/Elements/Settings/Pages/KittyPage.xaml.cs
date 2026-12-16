@@ -94,7 +94,7 @@ namespace Bloxstrap.UI.Elements.Settings.Pages
                     launch.IsEnabled = false;
                     AccountsStatus.Text = "launching @" + captured.Name;
                     bool ok = await Kitty.KittyAccounts.Launch(captured);
-                    AccountsStatus.Text = ok ? "launched @" + captured.Name : "launch failed, that session may be dead, log in again";
+                    AccountsStatus.Text = ok ? "launched @" + captured.Name : "launch failed: " + Kitty.KittyAccounts.LastLaunchError;
                     launch.IsEnabled = true;
                     RenderAccounts();
                 };

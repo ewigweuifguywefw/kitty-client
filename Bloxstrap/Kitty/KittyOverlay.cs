@@ -363,7 +363,7 @@ namespace Bloxstrap.Kitty
                         else
                         {
                             _ = KittyAccounts.Launch(account).ContinueWith(task =>
-                                Dispatcher.BeginInvoke(() => Reply(id, new { ok = task.Result })));
+                                Dispatcher.BeginInvoke(() => Reply(id, new { ok = task.Result, error = KittyAccounts.LastLaunchError })));
                         }
                         break;
                     }
