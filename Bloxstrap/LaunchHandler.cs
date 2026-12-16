@@ -5,6 +5,7 @@ using Windows.Win32.Foundation;
 
 using Bloxstrap.UI.Elements.Dialogs;
 using Bloxstrap.Enums;
+using Bloxstrap.Kitty;
 
 namespace Bloxstrap
 {
@@ -41,6 +42,28 @@ namespace Bloxstrap
         public static void ProcessLaunchArgs()
         {
             const string LOG_IDENT = "LaunchHandler::ProcessLaunchArgs";
+
+#if !DEBUG && !QA_BUILD
+            // bootstrapper launches check inside Bootstrapper.Run with its dialog;
+            // every other launch mode (menu, settings, quiet) checks here
+            bool bootstrapperLaunch = App.LaunchSettings.RobloxLaunchMode != LaunchMode.None
+                && !App.LaunchSettings.MenuFlag.Active;
+            if (!bootstrapperLaunch
+                && !App.LaunchSettings.UninstallFlag.Active
+                && !App.LaunchSettings.WatcherFlag.Active
+                && !App.LaunchSettings.BackgroundUpdaterFlag.Active
+                && !App.LaunchSettings.UpgradeFlag.Active
+                && App.Settings.Prop.CheckForUpdates)
+            {
+                bool updatePresent = Task.Run(() => KittyUpdater.CheckForUpdates()).GetAwaiter().GetResult();
+                if (updatePresent)
+                {
+                    App.Logger.WriteLine(LOG_IDENT, "Update started, closing old version");
+                    App.Terminate();
+                    return;
+                }
+            }
+#endif
 
             // this order is specific
 
