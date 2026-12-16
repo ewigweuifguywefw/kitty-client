@@ -20,6 +20,8 @@ namespace Bloxstrap.Kitty
         private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll", EntryPoint = "SetClassLongPtrW")]
         private static extern IntPtr SetClassLongPtr(IntPtr hWnd, int index, IntPtr value);
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hWnd, int attr, ref int value, int size);
 
         private static IntPtr _icon;
         private static System.Drawing.Icon? _iconObj;
@@ -86,6 +88,14 @@ namespace Bloxstrap.Kitty
                             try { _iconObj = System.Drawing.Icon.ExtractAssociatedIcon(Paths.Process); _icon = _iconObj?.Handle ?? IntPtr.Zero; }
                             catch { }
                         }
+                        int dark = 1;
+                        DwmSetWindowAttribute(hWnd, 20, ref dark, sizeof(int));
+                        int caption = 0x0C0A0A;
+                        DwmSetWindowAttribute(hWnd, 35, ref caption, sizeof(int));
+                        int text = 0xAB8FFF;
+                        DwmSetWindowAttribute(hWnd, 36, ref text, sizeof(int));
+                        int border = 0xAB8FFF;
+                        DwmSetWindowAttribute(hWnd, 34, ref border, sizeof(int));
                         if (_icon != IntPtr.Zero)
                         {
                             SendMessage(hWnd, 0x0080, IntPtr.Zero, _icon);
