@@ -142,3 +142,5 @@ body{width:min(420px,100vw)}
 ::selection{background:transparent}
 body{user-select:none}
 input,textarea{user-select:text}
+
+.scanCard{display:flex;gap:10px;align-items:center;background:var(--kitty-surface,#17171c);border:1px solid #2a2a33;border-radius:16px;padding:10px;margin:8px 0}.scanHead{width:52px;height:52px;border-radius:14px}.scanTop{width:44px;height:44px;border-radius:12px;margin-left:auto}.scanMain{min-width:0}

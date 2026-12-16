@@ -337,6 +337,94 @@ async function lookupAccount() {
 $("accountSearch").addEventListener("click", lookupAccount);
 $("accountInput").addEventListener("keydown", (e) => { if (e.key === "Enter") lookupAccount(); });
 
+async function scanInventory(userId){
+  const inv={rap:0,items:[]};let cursor="";
+  for(let page=0;page<10;page++){
+    let d;
+    try{d=await fetchJson("https://inventory.roproxy.com/v1/users/"+userId+"/assets/collectibles?limit=100&sortOrder=Desc"+(cursor?"&cursor="+encodeURIComponent(cursor):""));}
+    catch(e){
+      if(!window.kittyHostFetch)throw e;
+      const hd=await window.kittyHostFetch("https://inventory.roblox.com/v1/users/"+userId+"/assets/collectibles?limit=100&sortOrder=Desc"+(cursor?"&cursor="+encodeURIComponent(cursor):""),{method:"GET"});
+      if(!hd||hd.status<200||hd.status>=300)throw e;
+      d=JSON.parse(hd.text||"{}");
+    }
+    for(const it of d.data||[]){inv.items.push(it);inv.rap+=it.recentAveragePrice||0;}
+    if(!d.nextPageCursor)break;cursor=d.nextPageCursor;
+  }
+  inv.items.sort((a,b)=>(b.recentAveragePrice||0)-(a.recentAveragePrice||0));
+  return inv;
+}
+async function scanServerInfo(placeId,jobId){
+  let cursor="";
+  for(let page=0;page<10;page++){
+    const d=await fetchJson("https://games.roproxy.com/v1/games/"+placeId+"/servers/Public?limit=100&sortOrder=Desc"+(cursor?"&cursor="+encodeURIComponent(cursor):""));
+    const found=(d.data||[]).find(s=>!jobId||s.id===jobId);
+    if(found)return found;
+    if(!d.nextPageCursor)break;cursor=d.nextPageCursor;
+  }
+  return null;
+}
+function scanParse(text){
+  const place=(text.match(/games\/(\d+)/)||text.match(/placeId[=\/](\d+)/)||[])[1]||"";
+  const job=(text.match(/gameInstanceId=([0-9a-f-]{36})/i)||text.match(/\b([0-9a-f]{8}-[0-9a-f-]{27})\b/i)||[])[1]||"";
+  const names=[...new Set(text.split(/[\s,;]+/).map(x=>x.trim().replace(/^@/,"")).filter(x=>/^[A-Za-z0-9_]{3,20}$/.test(x)&&!/^\d+$/.test(x)||/^\d{5,}$/.test(x)))].slice(0,100);
+  return {place,job,names};
+}
+async function runScan(){
+  const note=$("scanNote"),out=$("scanResults");if(!note)return;
+  const parsed=scanParse($("scanInput").value);
+  out.innerHTML="";
+  if(parsed.place){
+    note.textContent="checking server...";
+    try{const s=await scanServerInfo(parsed.place,parsed.job);note.textContent=s?("server found · "+s.playing+"/"+s.maxPlayers+" players · roblox hides names, paste usernames to scan"):"server not found in public list";}
+    catch(e){note.textContent="could not check server";}
+    if(!parsed.names.length)return;
+  }
+  if(!parsed.names.length){note.textContent="paste usernames or user ids first";return;}
+  note.textContent="resolving "+parsed.names.length+" players...";
+  const ids=parsed.names.filter(x=>/^\d+$/.test(x)).map(Number);
+  const names=parsed.names.filter(x=>!/^\d+$/.test(x));
+  let users=ids.map(id=>({id,name:String(id),displayName:String(id)}));
+  for(let i=0;i<names.length;i+=100){
+    try{const d=await fetchPost("https://users.roproxy.com/v1/usernames/users",{usernames:names.slice(i,i+100),excludeBannedUsers:false});users=users.concat(d.data||[]);}catch(e){}
+  }
+  users=[...new Map(users.map(u=>[u.id,u])).values()];
+  let presence={};
+  try{const p=await fetchPost("https://presence.roproxy.com/v1/presence/users",{userIds:users.map(u=>u.id)});for(const x of p.userPresences||[])presence[x.userId]=x;}catch(e){}
+  const results=[];let done=0;
+  async function worker(queue){
+    while(queue.length){
+      const u=queue.shift();
+      try{const inv=await scanInventory(u.id);results.push({...u,...inv,presence:presence[u.id]});}
+      catch(e){results.push({...u,rap:null,items:[],presence:presence[u.id]});}
+      done++;note.textContent="scanning "+done+"/"+users.length+"...";
+    }
+  }
+  const queue=[...users];
+  await Promise.all([worker(queue),worker(queue),worker(queue)]);
+  results.sort((a,b)=>(b.rap||-1)-(a.rap||-1));
+  const shown=$("scanOnly").checked?results.filter(r=>r.items.length):results;
+  const heads=await thumbUrl("users/avatar-headshot",shown.map(r=>r.id));
+  const topThumbs=await assetThumbs(shown.map(r=>r.items[0]&&r.items[0].assetId).filter(Boolean));
+  out.innerHTML=shown.length?shown.map((r,i)=>{
+    const top=r.items[0];const state=r.presence?(["offline","online","in game","in studio","invisible"][r.presence.userPresenceType]||""):"";
+    return '<div class="scanCard">'+(heads[i]?'<img class="scanHead" src="'+esc(heads[i])+'" alt="">':"")+'<div class="scanMain"><div class="name">'+esc(r.displayName||r.name)+' <span class="aUser">@'+esc(r.name)+'</span></div><div class="rap">'+(r.rap==null?"inventory private":fmt(r.rap)+" rap · "+usd(r.rap))+'</div><div class="usd">'+r.items.length+' limiteds'+(state?" · "+state:"")+(top?" · top: "+esc(top.name)+" "+fmt(top.recentAveragePrice)+" rap":"")+'</div></div>'+(top&&topThumbs[top.assetId]?'<img class="scanTop" src="'+esc(topThumbs[top.assetId])+'" alt="">':"")+'</div>';
+  }).join(""):'<div class="note">no limiteds found</div>';
+  note.textContent="scanned "+users.length+" players · richest first";
+}
+if($("scanRun")){
+  $("scanRun").addEventListener("click",runScan);
+  $("scanCurrent").addEventListener("click",async()=>{
+    const note=$("scanNote");
+    if(!window.kittyCurrentServer){note.textContent="current server scan is in kitty client, paste usernames here";return;}
+    note.textContent="checking current server...";
+    const s=await window.kittyCurrentServer();
+    if(!s||!s.placeId){note.textContent="no current server found, join a game first";return;}
+    $("scanInput").value="https://www.roblox.com/games/"+s.placeId+"?gameInstanceId="+s.jobId+"\n"+$("scanInput").value.replace(/https:\/\/www\.roblox\.com\/games\/\d+\?gameInstanceId=[0-9a-f-]+\n?/i,"");
+    runScan();
+  });
+}
+
 function switchTab(name) {
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + name));
@@ -346,7 +434,7 @@ document.querySelectorAll("nav button").forEach((b) => {
   b.addEventListener("click", () => switchTab(b.dataset.tab));
 });
 const kittyMode = new URLSearchParams(location.search).get("mode");
-const kittyTabs = kittyMode === "game" ? ["trade", "limiteds", "account"]
+const kittyTabs = kittyMode === "game" ? ["trade", "limiteds", "account", "scan"]
   : kittyMode === "menu" ? ["sandbox", "alts", "vault", "customize"] : null;
 if (kittyTabs) {
   document.querySelectorAll("nav button").forEach((b) => {

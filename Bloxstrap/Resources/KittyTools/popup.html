@@ -13,6 +13,7 @@
   <button data-tab="trade" class="on">trade</button>
   <button data-tab="limiteds">limiteds</button>
   <button data-tab="account">account</button>
+  <button data-tab="scan">scan</button>
   <button data-tab="sandbox">sandbox</button>
   <button data-tab="alts">alts</button>
   <button data-tab="vault">2fa</button>
@@ -55,6 +56,14 @@
     </div>
     <div id="accountNote" class="note"></div>
     <div id="accountResults"></div>
+  </section>
+  <section id="tab-scan" class="tab">
+    <button id="scanCurrent" class="wide">scan current server</button>
+    <textarea id="scanInput" rows="5" placeholder="paste usernames or user ids, one per line, or a server link"></textarea>
+    <label class="tog"><input type="checkbox" id="scanOnly" checked> only players with limiteds</label>
+    <button id="scanRun" class="wide">scan players</button>
+    <div id="scanNote" class="note"></div>
+    <div id="scanResults"></div>
   </section>
   <section id="tab-sandbox" class="tab">
     <div class="sbLayout">

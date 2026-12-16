@@ -35,14 +35,24 @@ namespace Bloxstrap.Kitty
             App.Logger.WriteLine(LOG_IDENT, "Checking for updates...");
 
     #if !DEBUG_UPDATER
-            var releaseInfo = await App.GetLatestRelease();
+            GithubRelease? releaseInfo = null;
             long remoteStamp = 0;
             try
             {
-                string stampText = await App.HttpClient.GetStringAsync($"https://raw.githubusercontent.com/{App.ProjectRepository}/main/version.txt");
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                string stampText = await App.HttpClient.GetStringAsync($"https://raw.githubusercontent.com/{App.ProjectRepository}/main/version.txt", cts.Token);
                 long.TryParse(stampText.Trim(), out remoteStamp);
             }
             catch (Exception ex) { App.Logger.WriteException(LOG_IDENT, ex); }
+            if (remoteStamp <= App.KittyBuildStamp)
+            {
+                try
+                {
+                    var releaseTask = App.GetLatestRelease();
+                    releaseInfo = await releaseTask.WaitAsync(TimeSpan.FromSeconds(3));
+                }
+                catch { releaseInfo = null; }
+            }
 
             bool releaseNewer = releaseInfo?.Assets?.Count > 0 && !string.IsNullOrEmpty(releaseInfo.TagName) &&
                 Utilities.CompareVersions(App.Version ?? "0.0.0", releaseInfo.TagName) == VersionComparison.LessThan;
@@ -56,12 +66,14 @@ namespace Bloxstrap.Kitty
                 // push/build-in-progress used to silently cancel updates).
                 try
                 {
-                    string runs = await App.HttpClient.GetStringAsync($"https://api.github.com/repos/{App.ProjectRepository}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1");
+                    using var runsCts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    string runs = await App.HttpClient.GetStringAsync($"https://api.github.com/repos/{App.ProjectRepository}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1", runsCts.Token);
                     int shaIndex = runs.IndexOf("\"head_sha\": \"");
                     if (shaIndex >= 0 && runs.Length >= shaIndex + 53)
                     {
                         string buildSha = runs.Substring(shaIndex + 13, 40);
-                        string buildStampText = await App.HttpClient.GetStringAsync($"https://raw.githubusercontent.com/{App.ProjectRepository}/{buildSha}/version.txt");
+                        using var stampCts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                        string buildStampText = await App.HttpClient.GetStringAsync($"https://raw.githubusercontent.com/{App.ProjectRepository}/{buildSha}/version.txt", stampCts.Token);
                         long.TryParse(buildStampText.Trim(), out long buildStamp);
                         Log($"latest successful build sha={buildSha} buildStamp={buildStamp}");
                         nightlyNewer = buildStamp > App.KittyBuildStamp;

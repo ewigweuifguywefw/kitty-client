@@ -41,6 +41,7 @@ browser.cookies={
 browser.permissions={request:async()=>true,contains:async()=>true};
 browser.tabs={query:async()=>[],reload:async()=>{},create:async o=>{window.open(o.url);}};
 browser.runtime={getURL:p=>p,sendMessage:async()=>null,onMessage:{addListener(){}}};
+window.kittyCurrentServer=()=>host('server.current');
 window.kittyLaunchAccount=id=>host('account.launch',{accountId:id});
 window.kittyHostFetch=(url,opts)=>host('fetch',{url,method:(opts&&opts.method)||'GET',body:(opts&&opts.body)||null,csrf:(opts&&opts.headers&&opts.headers['x-csrf-token'])||'',cookie:(opts&&opts.cookie)||''});
 })();

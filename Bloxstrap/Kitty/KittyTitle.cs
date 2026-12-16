@@ -54,7 +54,7 @@ namespace Bloxstrap.Kitty
 
         public static void Start()
         {
-            _timer ??= new Timer(_ => Apply(), null, 0, 1000);
+            _timer ??= new Timer(_ => Apply(), null, 1500, 2000);
         }
 
         private static void Apply()

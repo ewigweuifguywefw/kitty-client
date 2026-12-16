@@ -55,14 +55,18 @@ namespace Bloxstrap
                 && !App.LaunchSettings.UpgradeFlag.Active
                 && App.Settings.Prop.CheckForUpdates)
             {
-                bool updatePresent = false;
-                try { updatePresent = Task.Run(() => KittyUpdater.CheckForUpdates()).GetAwaiter().GetResult(); } catch { }
-                if (updatePresent)
+                _ = Task.Run(async () =>
                 {
-                    App.Logger.WriteLine(LOG_IDENT, "Update started, closing old version");
-                    App.Terminate();
-                    return;
-                }
+                    try
+                    {
+                        if (await KittyUpdater.CheckForUpdates())
+                        {
+                            App.Logger.WriteLine(LOG_IDENT, "Update started, closing old version");
+                            App.Terminate();
+                        }
+                    }
+                    catch { }
+                });
             }
 #endif
 

@@ -391,12 +391,37 @@ namespace Bloxstrap.Kitty
                             Dispatcher.BeginInvoke(() => Reply(id, task.Result)));
                         break;
                     }
+                    case "server.current":
+                        Reply(id, CurrentServer());
+                        break;
                     default:
                         Reply(id, null);
                         break;
                 }
             }
             catch { }
+        }
+
+        private static object? CurrentServer()
+        {
+            try
+            {
+                string dir = Path.Combine(Paths.LocalAppData, "Roblox\\logs");
+                if (!Directory.Exists(dir)) return null;
+                var file = new DirectoryInfo(dir).GetFiles()
+                    .Where(x => x.Name.Contains("Player", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(x => x.LastWriteTimeUtc).FirstOrDefault();
+                if (file == null) return null;
+                string text;
+                using (var fs = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var sr = new StreamReader(fs))
+                    text = sr.ReadToEnd();
+                var matches = System.Text.RegularExpressions.Regex.Matches(text, @"! Joining game '([0-9a-f\-]{36})' place ([0-9]+)");
+                if (matches.Count == 0) return null;
+                var m = matches[matches.Count - 1];
+                return new { jobId = m.Groups[1].Value, placeId = long.Parse(m.Groups[2].Value) };
+            }
+            catch { return null; }
         }
 
         private static readonly HttpClient KittyHttp = new();

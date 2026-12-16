@@ -13,8 +13,8 @@
         Title="kitty"
         MinWidth="0"
         MinHeight="0"
-        Height="420"
-        SizeToContent="Width"
+        MinHeight="460"
+        SizeToContent="WidthAndHeight"
         ResizeMode="NoResize"
         Background="{ui:ThemeResource ApplicationBackgroundBrush}"
         ExtendsContentIntoTitleBar="True"
@@ -35,9 +35,9 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0 24"><Image x:Name="Logo" Width="72" Height="72" Source="pack://application:,,,/Resources/KittyLogo.png" RenderOptions.BitmapScalingMode="HighQuality" /><TextBlock Text="~$ kitty" FontSize="34" Foreground="#FF8FAB" VerticalAlignment="Center" Margin="14 0 0 0" /></StackPanel>
+                <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0 12"><Image x:Name="Logo" Width="72" Height="72" Source="pack://application:,,,/Resources/KittyLogo.png" RenderOptions.BitmapScalingMode="HighQuality" /><TextBlock Text="~$ kitty" FontSize="34" Foreground="#FF8FAB" VerticalAlignment="Center" Margin="14 0 0 0" /></StackPanel>
 
-                <StackPanel Grid.Row="1" MaxWidth="360" Margin="0 0 0 32">
+                <StackPanel Grid.Row="1" MaxWidth="360" Margin="0 0 0 16">
                     <ui:Card>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -64,7 +64,7 @@
                         </Grid>
                     </ui:Card>
 
-                    <ui:Hyperlink Margin="0,16,0,0" Icon="Settings28" Content="{x:Static resources:Strings.Common_Settings}" Command="{Binding LaunchSettingsCommand, Mode=OneTime}" HorizontalAlignment="Center" />
+                    <ui:Hyperlink Margin="0,16,0,0" Padding="12,6" MinHeight="36" Icon="Settings28" Content="{x:Static resources:Strings.Common_Settings}" Command="{Binding LaunchSettingsCommand, Mode=OneTime}" HorizontalAlignment="Center" />
                 </StackPanel>
 
                 <TextBlock Grid.Row="2" HorizontalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{Binding Version, Mode=OneTime}" />

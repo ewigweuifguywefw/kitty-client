@@ -17,6 +17,7 @@
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>
@@ -134,7 +135,7 @@
   </ItemGroup>
 
   <Target Name="KittySelfContainedRepublish" AfterTargets="Publish" Condition="'$(KittyInnerPublish)' != 'true' and '$(SelfContained)' != 'true'">
-    <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c $(Configuration) -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:KittyInnerPublish=true --nologo -o &quot;$(PublishDir)&quot;" />
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c $(Configuration) -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -p:KittyInnerPublish=true --nologo -o &quot;$(PublishDir)&quot;" />
   </Target>
 
   <Target Name="KittyLogoDecode" BeforeTargets="PrepareForBuild">
