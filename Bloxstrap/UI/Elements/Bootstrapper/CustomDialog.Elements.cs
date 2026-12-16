@@ -386,13 +386,9 @@ namespace Bloxstrap.UI.Elements.Bootstrapper
 
             dialog.Resources.MergedDictionaries.Clear();
             dialog.Resources.MergedDictionaries.Add(new ThemesDictionary() { Theme = wpfUiTheme });
-            dialog.DefaultBorderThemeOverwrite = wpfUiTheme;
 
             dialog.WindowCornerPreference = ParseXmlAttribute<Wpf.Ui.Appearance.WindowCornerPreference>(xmlElement, "WindowCornerPreference", Wpf.Ui.Appearance.WindowCornerPreference.Round);
 
-            // disable default window border if border is modified
-            if (xmlElement.Attribute("BorderBrush") != null || xmlElement.Attribute("BorderThickness") != null)
-                dialog.DefaultBorderEnabled = false;
 
             // set the margin & padding on the element grid
             dialog.ElementGrid.Margin = dialog.Margin;
@@ -478,18 +474,10 @@ namespace Bloxstrap.UI.Elements.Bootstrapper
 
         private static UIElement HandleXmlElement_ProgressBar(CustomDialog dialog, XElement xmlElement)
         {
-            var progressBar = new Wpf.Ui.Controls.ProgressBar();
+            var progressBar = new System.Windows.Controls.ProgressBar();
             HandleXmlElement_RangeBase(dialog, progressBar, xmlElement);
 
             progressBar.IsIndeterminate = ParseXmlAttribute<bool>(xmlElement, "IsIndeterminate", false);
-
-            object? cornerRadius = GetCornerRadiusFromXElement(xmlElement, "CornerRadius");
-            if (cornerRadius != null)
-                progressBar.CornerRadius = (CornerRadius)cornerRadius;
-
-            object? indicatorCornerRadius = GetCornerRadiusFromXElement(xmlElement, "IndicatorCornerRadius");
-            if (indicatorCornerRadius != null)
-                progressBar.IndicatorCornerRadius = (CornerRadius)indicatorCornerRadius;
 
             if (xmlElement.Attribute("Name")?.Value == "PrimaryProgressBar")
             {
@@ -509,7 +497,7 @@ namespace Bloxstrap.UI.Elements.Bootstrapper
         private static UIElement HandleXmlElement_ProgressRing(CustomDialog dialog, XElement xmlElement)
         {
             var progressBar = new Wpf.Ui.Controls.ProgressRing();
-            HandleXmlElement_RangeBase(dialog, progressBar, xmlElement);
+            HandleXmlElement_Control(dialog, progressBar, xmlElement);
 
             progressBar.IsIndeterminate = ParseXmlAttribute<bool>(xmlElement, "IsIndeterminate", false);
 
@@ -518,11 +506,6 @@ namespace Bloxstrap.UI.Elements.Bootstrapper
                 Binding isIndeterminateBinding = new Binding("ProgressIndeterminate") { Mode = BindingMode.OneWay };
                 BindingOperations.SetBinding(progressBar, Wpf.Ui.Controls.ProgressRing.IsIndeterminateProperty, isIndeterminateBinding);
 
-                Binding maximumBinding = new Binding("ProgressMaximum") { Mode = BindingMode.OneWay };
-                BindingOperations.SetBinding(progressBar, Wpf.Ui.Controls.ProgressRing.MaximumProperty, maximumBinding);
-
-                Binding valueBinding = new Binding("ProgressValue") { Mode = BindingMode.OneWay };
-                BindingOperations.SetBinding(progressBar, Wpf.Ui.Controls.ProgressRing.ValueProperty, valueBinding);
             }
 
             return progressBar;

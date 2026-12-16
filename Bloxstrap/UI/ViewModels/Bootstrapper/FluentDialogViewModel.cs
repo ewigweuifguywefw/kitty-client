@@ -22,7 +22,7 @@ namespace Bloxstrap.UI.ViewModels.Bootstrapper
         {
             const int alpha = 128;
 
-            WindowBackdropType = aero ? BackgroundType.Aero : BackgroundType.Mica;
+            WindowBackdropType = aero ? BackgroundType.Acrylic : BackgroundType.Mica;
 
             if (aero)
             {

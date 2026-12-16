@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -130,7 +130,7 @@ namespace Bloxstrap.Kitty
             {
                 Text = "~$ kitty",
                 Foreground = new SolidColorBrush(Color.FromRgb(0xff, 0x8f, 0xab)),
-                FontFamily = new FontFamily("Consolas"),
+                FontFamily = new System.Windows.Media.FontFamily("Consolas"),
                 FontSize = 14,
                 Margin = new Thickness(12, 8, 0, 0)
             };
