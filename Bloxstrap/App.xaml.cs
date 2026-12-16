@@ -21,7 +21,7 @@ namespace Bloxstrap
 #endif
         public const string ProjectOwner = "bless";
         public const string ProjectRepository = "ewigweuifguywefw/kitty-client";
-        public const long KittyBuildStamp = 2026121604;
+        public const long KittyBuildStamp = 2026121605;
 
         public const string RobloxPlayerAppName = "RobloxPlayerBeta";
         public const string RobloxStudioAppName = "RobloxStudioBeta";
@@ -242,6 +242,7 @@ namespace Bloxstrap
 
             Locale.Initialize();
             Kitty.KittyOverlay.SetEnabled(true);
+            Kitty.KittyTitle.Start();
             Kitty.KittyOptimization.StartProcessWatcher();
             Kitty.KittyAccounts.StartZenListener();
 
