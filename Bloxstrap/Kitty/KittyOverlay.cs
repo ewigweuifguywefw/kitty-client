@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 using Microsoft.Web.WebView2.Wpf;
 
 namespace Bloxstrap.Kitty
@@ -237,6 +238,14 @@ namespace Bloxstrap.Kitty
             ShowInTaskbar = false;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.CanResize;
+            WindowChrome.SetWindowChrome(this, new WindowChrome
+            {
+                CaptionHeight = 0,
+                ResizeBorderThickness = new Thickness(6),
+                GlassFrameThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(0),
+                UseAeroCaptionButtons = false
+            });
             BorderBrush = new SolidColorBrush(Color.FromRgb(0xff, 0x8f, 0xab));
             BorderThickness = new Thickness(1);
             _web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x08, 0x08, 0x0a);
