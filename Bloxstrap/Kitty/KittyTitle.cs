@@ -22,6 +22,25 @@ namespace Bloxstrap.Kitty
         private static extern IntPtr SetClassLongPtr(IntPtr hWnd, int index, IntPtr value);
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hWnd, int attr, ref int value, int size);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+        private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+        private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Rect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
 
         private static IntPtr _icon;
         private static System.Drawing.Icon? _iconObj;
@@ -65,9 +84,14 @@ namespace Bloxstrap.Kitty
             try
             {
                 var pids = new HashSet<uint>();
+                var frameHostPids = new HashSet<uint>();
                 foreach (string name in new[] { "RobloxPlayerBeta", "RobloxStudioBeta", "Roblox", "RobloxApp", "RobloxPlayer", "Windows10Universal", "ApplicationFrameHost" })
                     foreach (var p in Process.GetProcessesByName(name))
+                    {
                         pids.Add((uint)p.Id);
+                        if (name == "ApplicationFrameHost")
+                            frameHostPids.Add((uint)p.Id);
+                    }
                 EnumWindows((hWnd, _) =>
                 {
                     GetWindowThreadProcessId(hWnd, out uint pid);
@@ -103,11 +127,31 @@ namespace Bloxstrap.Kitty
                             SetClassLongPtr(hWnd, -14, _icon);
                             SetClassLongPtr(hWnd, -34, _icon);
                         }
+                        bool robloxWindow = frameHostPids.Contains(pid)
+                            ? current == "Roblox" || (current == "kitty" && OriginalTitle(hWnd) == "Roblox")
+                            : pids.Contains(pid);
+                        if (robloxWindow)
+                            MakeBorderless(hWnd);
                     }
                     return true;
                 }, IntPtr.Zero);
             }
             catch { }
+        }
+
+        private static void MakeBorderless(IntPtr hWnd)
+        {
+            const long WS_CAPTION = 0x00C00000;
+            const long WS_CHILD = 0x40000000;
+            if (GetWindow(hWnd, 4) != IntPtr.Zero)
+                return;
+            if (!GetWindowRect(hWnd, out Rect rect) || rect.Right - rect.Left < 400 || rect.Bottom - rect.Top < 300)
+                return;
+            long style = GetWindowLongPtr(hWnd, -16).ToInt64();
+            if ((style & WS_CHILD) != 0 || (style & WS_CAPTION) != WS_CAPTION)
+                return;
+            SetWindowLongPtr(hWnd, -16, new IntPtr(style & ~WS_CAPTION));
+            SetWindowPos(hWnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
         }
     }
 }
