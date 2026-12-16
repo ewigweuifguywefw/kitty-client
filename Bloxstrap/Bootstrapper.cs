@@ -13,6 +13,7 @@
 
 using System.ComponentModel;
 using System.Data;
+using System.IO.Compression;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Shell;
@@ -778,14 +779,32 @@ namespace Bloxstrap
 
 #if !DEBUG_UPDATER
             var releaseInfo = await App.GetLatestRelease();
+            long remoteStamp = 0;
+            try
+            {
+                string stampText = await App.HttpClient.GetStringAsync($"https://raw.githubusercontent.com/{App.ProjectRepository}/main/version.txt");
+                long.TryParse(stampText.Trim(), out remoteStamp);
+            }
+            catch (Exception ex) { App.Logger.WriteException(LOG_IDENT, ex); }
 
-            if (releaseInfo is null)
-                return false;
+            bool releaseNewer = releaseInfo?.Assets?.Count > 0 &&
+                Utilities.CompareVersions(App.Version, releaseInfo.TagName) == VersionComparison.LessThan;
+            bool nightlyNewer = remoteStamp > App.KittyBuildStamp;
+            if (nightlyNewer)
+            {
+                try
+                {
+                    string commitJson = await App.HttpClient.GetStringAsync($"https://api.github.com/repos/{App.ProjectRepository}/commits/main");
+                    int shaStart = commitJson.IndexOf("\"sha\": \"") + 8;
+                    string mainSha = commitJson.Substring(shaStart, 40);
+                    string runs = await App.HttpClient.GetStringAsync($"https://api.github.com/repos/{App.ProjectRepository}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1");
+                    if (!runs.Contains(mainSha))
+                        nightlyNewer = false;
+                }
+                catch (Exception ex) { App.Logger.WriteException(LOG_IDENT, ex); nightlyNewer = false; }
+            }
 
-            var versionComparison = Utilities.CompareVersions(App.Version, releaseInfo.TagName);
-
-            // check if we aren't using a deployed build, so we can update to one if a new version comes out
-            if (App.IsProductionBuild && versionComparison == VersionComparison.Equal || versionComparison == VersionComparison.GreaterThan)
+            if (!releaseNewer && !nightlyNewer)
             {
                 App.Logger.WriteLine(LOG_IDENT, "No updates found");
                 return false;
@@ -794,7 +813,7 @@ namespace Bloxstrap
             if (Dialog is not null)
                 Dialog.CancelEnabled = false;
 
-            string version = releaseInfo.TagName;
+            string version = nightlyNewer ? remoteStamp.ToString() : releaseInfo!.TagName;
 #else
             string version = App.Version;
 #endif
@@ -810,20 +829,36 @@ namespace Bloxstrap
 
                 File.Copy(Paths.Process, downloadLocation, true);
 #else
-                var asset = releaseInfo.Assets![0];
-
-                string downloadLocation = Path.Combine(Paths.TempUpdates, asset.Name);
-
                 Directory.CreateDirectory(Paths.TempUpdates);
+                string downloadLocation = Path.Combine(Paths.TempUpdates, "kitty.exe");
+                string stampFile = Path.Combine(Paths.TempUpdates, "kitty.stamp");
+                bool cached = File.Exists(downloadLocation) && File.Exists(stampFile) &&
+                    (await File.ReadAllTextAsync(stampFile)).Trim() == version;
 
-                App.Logger.WriteLine(LOG_IDENT, $"Downloading {releaseInfo.TagName}...");
-                
-                if (!File.Exists(downloadLocation))
+                if (!cached)
                 {
-                    var response = await App.HttpClient.GetAsync(asset.BrowserDownloadUrl);
-
-                    await using var fileStream = new FileStream(downloadLocation, FileMode.OpenOrCreate, FileAccess.Write);
-                    await response.Content.CopyToAsync(fileStream);
+                    App.Logger.WriteLine(LOG_IDENT, $"Downloading {version}...");
+                    if (releaseNewer && !nightlyNewer)
+                    {
+                        var asset = releaseInfo!.Assets!.FirstOrDefault(a => a.Name.EndsWith(".exe")) ?? releaseInfo.Assets![0];
+                        var response = await App.HttpClient.GetAsync(asset.BrowserDownloadUrl);
+                        response.EnsureSuccessStatusCode();
+                        await using var fileStream = new FileStream(downloadLocation, FileMode.Create, FileAccess.Write);
+                        await response.Content.CopyToAsync(fileStream);
+                    }
+                    else
+                    {
+                        string zipLocation = Path.Combine(Paths.TempUpdates, "kitty.zip");
+                        var response = await App.HttpClient.GetAsync($"https://nightly.link/{App.ProjectRepository}/workflows/build/main/kitty.zip");
+                        response.EnsureSuccessStatusCode();
+                        await using (var zipStream = new FileStream(zipLocation, FileMode.Create, FileAccess.Write))
+                            await response.Content.CopyToAsync(zipStream);
+                        using var archive = ZipFile.OpenRead(zipLocation);
+                        var entry = archive.Entries.FirstOrDefault(e => e.Name.Equals("kitty.exe", StringComparison.OrdinalIgnoreCase))
+                            ?? throw new InvalidDataException("kitty.exe missing from update");
+                        entry.ExtractToFile(downloadLocation, true);
+                    }
+                    await File.WriteAllTextAsync(stampFile, version);
                 }
 #endif
 
