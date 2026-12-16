@@ -341,6 +341,20 @@ function paintThemeVars() {
   root.setProperty("--kitty-surface", theme.surface);
   root.setProperty("--kitty-accent", theme.accent);
   root.setProperty("--kitty-text", theme.text);
+  let el = document.getElementById("kitty-customize-style");
+  if (!el) { el = document.createElement("style"); el.id = "kitty-customize-style"; document.head.appendChild(el); }
+  if (!theme.enabled) { el.textContent = theme.customCss || ""; return; }
+  const font = theme.font === "mono" ? '"JetBrains Mono",ui-monospace,Consolas,monospace' : theme.font === "rounded" ? '"Baloo 2","Quicksand",ui-rounded,system-ui,sans-serif' : "system-ui,sans-serif";
+  const r = Math.max(0, Math.min(32, Number(theme.radius) || 0));
+  const dim = Math.max(0, Math.min(95, Number(theme.dim) || 0)) / 100;
+  let css = "body{font-family:" + font + "!important}";
+  if (theme.bgImage && /^https:\/\//.test(theme.bgImage)) css += 'body{background-image:linear-gradient(rgba(0,0,0,' + dim + '),rgba(0,0,0,' + dim + ')),url("' + theme.bgImage.replace(/"/g,"") + '")!important;background-size:cover!important;background-attachment:fixed!important}';
+  css += ".side,.aBox,.card,.aHead,.altCard,.outfitRow,.vaultCard,.ctl,.tog,#verdict,.sbPreview{border-radius:" + r + "px!important}input,textarea,select{border-radius:" + Math.min(r,16) + "px!important}";
+  if (theme.compact) css += "body{font-size:12px!important}.side,.aBox{padding:8px!important}section.tab{padding-bottom:8px!important}";
+  if (theme.kittyLogo === false) css += "header .prompt{display:none!important}";
+  if (theme.hideChat) css += "[data-tab=account]{display:none!important}";
+  if (theme.streamer) css += ".aHead h3,.aHead p,.altCard b,.altCard span{filter:blur(6px)!important}.aHead:hover h3,.aHead:hover p,.altCard:hover b,.altCard:hover span{filter:none!important}";
+  el.textContent = css + "\n" + (theme.customCss || "");
 }
 function paintCustomize() {
   paintThemeVars();
@@ -357,7 +371,7 @@ function paintCustomize() {
 async function saveTheme(note) {
   paintThemeVars();
   await kittySave(theme);
-  $("cNote").textContent = note || "saved, roblox pages update live";
+  $("cNote").textContent = note || "saved";
 }
 kittyLoad().then((t) => { theme = t; paintCustomize(); });
 document.addEventListener("click", (e) => {

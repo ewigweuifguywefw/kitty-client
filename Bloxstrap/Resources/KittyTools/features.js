@@ -51,6 +51,19 @@
       opts.headers["content-type"] = "application/json";
       if (csrfToken) opts.headers["x-csrf-token"] = csrfToken;
     }
+    if (window.kittyHostFetch) {
+      const d = await window.kittyHostFetch(url, opts);
+      if (d) {
+        if (d.csrf) csrfToken = d.csrf;
+        let res = {ok:d.status>=200&&d.status<300,status:d.status,headers:{get:h=>String(h).toLowerCase()==="x-csrf-token"?(d.csrf||null):null},json:async()=>JSON.parse(d.text||"null"),text:async()=>d.text||""};
+        if (res.status===403 && csrfToken && opts.method && opts.method!=="GET") {
+          opts.headers["x-csrf-token"]=csrfToken;
+          const d2 = await window.kittyHostFetch(url, opts);
+          if (d2) { if(d2.csrf)csrfToken=d2.csrf; res={ok:d2.status>=200&&d2.status<300,status:d2.status,headers:{get:h=>String(h).toLowerCase()==="x-csrf-token"?(d2.csrf||null):null},json:async()=>JSON.parse(d2.text||"null"),text:async()=>d2.text||""}; }
+        }
+        return res;
+      }
+    }
     if (window.parent !== window) {
       try {
         let res = await bridgeFetch(url, opts);

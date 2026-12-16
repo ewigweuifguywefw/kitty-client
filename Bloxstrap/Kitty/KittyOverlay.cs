@@ -294,12 +294,47 @@ namespace Bloxstrap.Kitty
                         }
                         break;
                     }
+                    case "fetch":
+                    {
+                        string url = root.TryGetProperty("url", out var fu) ? fu.GetString() ?? "" : "";
+                        string method = root.TryGetProperty("method", out var fm) ? fm.GetString() ?? "GET" : "GET";
+                        string? body = root.TryGetProperty("body", out var fb) && fb.ValueKind == JsonValueKind.String ? fb.GetString() : null;
+                        string csrf = root.TryGetProperty("csrf", out var fc) ? fc.GetString() ?? "" : "";
+                        _ = HostFetch(url, method, body, csrf).ContinueWith(task =>
+                            Dispatcher.BeginInvoke(() => Reply(id, task.Result)));
+                        break;
+                    }
                     default:
                         Reply(id, null);
                         break;
                 }
             }
             catch { }
+        }
+
+        private static readonly HttpClient KittyHttp = new();
+
+        private static async Task<object?> HostFetch(string url, string method, string? body, string csrf)
+        {
+            try
+            {
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
+                    !(uri.Host.EndsWith(".roblox.com") || uri.Host == "roblox.com"))
+                    return null;
+                using var req = new HttpRequestMessage(new HttpMethod(method), uri);
+                var current = KittyAccounts.Current();
+                if (current != null && !string.IsNullOrEmpty(current.Cookie))
+                    req.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + current.Cookie);
+                if (!string.IsNullOrEmpty(csrf))
+                    req.Headers.TryAddWithoutValidation("x-csrf-token", csrf);
+                if (body != null)
+                    req.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+                using var res = await KittyHttp.SendAsync(req);
+                string text = await res.Content.ReadAsStringAsync();
+                string? fresh = res.Headers.TryGetValues("x-csrf-token", out var vals) ? vals.FirstOrDefault() : null;
+                return new { status = (int)res.StatusCode, text, csrf = fresh ?? "" };
+            }
+            catch { return null; }
         }
 
         private static string ExtractTools()

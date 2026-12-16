@@ -1,14 +1,14 @@
-window.browser=window.chrome=window.browser||{};
+window.browser=window.browser||{};const kittyWebview=window.chrome&&window.chrome.webview;
 (function(){
 let seq=0;const pending={};
 function host(type,data){return new Promise(res=>{
- if(!window.chrome||!chrome.webview){res(null);return;}
+ if(!kittyWebview){res(null);return;}
  const id=++seq;pending[id]=res;
- chrome.webview.postMessage(Object.assign({id,type},data||{}));
+ kittyWebview.postMessage(Object.assign({id,type},data||{}));
  setTimeout(()=>{if(pending[id]){delete pending[id];res(null);}},8000);
 });}
-if(window.chrome&&chrome.webview){
- chrome.webview.addEventListener('message',e=>{
+if(kittyWebview){
+ kittyWebview.addEventListener('message',e=>{
   const m=e.data;if(m&&pending[m.id]){pending[m.id](m.result);delete pending[m.id];}
  });
 }
@@ -41,4 +41,5 @@ browser.permissions={request:async()=>true,contains:async()=>true};
 browser.tabs={query:async()=>[],reload:async()=>{},create:async o=>{window.open(o.url);}};
 browser.runtime={getURL:p=>p,sendMessage:async()=>null,onMessage:{addListener(){}}};
 window.kittyLaunchAccount=id=>host('account.launch',{accountId:id});
+window.kittyHostFetch=(url,opts)=>host('fetch',{url,method:(opts&&opts.method)||'GET',body:(opts&&opts.body)||null,csrf:(opts&&opts.headers&&opts.headers['x-csrf-token'])||''});
 })();

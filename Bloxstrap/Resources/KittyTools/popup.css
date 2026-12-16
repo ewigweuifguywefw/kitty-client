@@ -10,7 +10,7 @@
   --border:color-mix(in srgb,var(--text) 13%,var(--bg));
   --inset:color-mix(in srgb,var(--bg) 72%,#000);
 }
-body{width:380px;margin:0;background:var(--bg);background-image:radial-gradient(color-mix(in srgb,var(--accent) 13%,transparent) 1px,transparent 1.4px);background-size:18px 18px;color:var(--text);font-family:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;font-size:13px}
+body{width:100%;max-width:560px;margin:0;background:var(--bg);background-image:radial-gradient(color-mix(in srgb,var(--accent) 13%,transparent) 1px,transparent 1.4px);background-size:18px 18px;color:var(--text);font-family:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;font-size:13px}
 header{padding:14px 16px 0}
 .prompt{margin:0;font-size:16px;color:var(--text);white-space:nowrap}
 .cursor{display:inline-block;width:8px;height:15px;background:var(--accent);vertical-align:-2px;margin-left:2px;animation:blink 1.1s steps(1) infinite}
