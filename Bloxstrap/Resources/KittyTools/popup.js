@@ -346,18 +346,18 @@ $("accountSearch").addEventListener("click", lookupAccount);
 $("accountInput").addEventListener("keydown", (e) => { if (e.key === "Enter") lookupAccount(); });
 
 async function scanInventory(userId){
-  const inv={rap:0,items:[]};let cursor="";
+  const inv={rap:0,items:[],capped:false};let cursor="";
   for(let page=0;page<10;page++){
     let d;
     try{d=await fetchJson("https://inventory.roproxy.com/v1/users/"+userId+"/assets/collectibles?limit=100&sortOrder=Desc"+(cursor?"&cursor="+encodeURIComponent(cursor):""));}
     catch(e){
-      if(!window.kittyHostFetch)throw e;
+      if(!window.kittyHostFetch){e.private=String(e&&e.message)==="403";throw e;}
       const hd=await window.kittyHostFetch("https://inventory.roblox.com/v1/users/"+userId+"/assets/collectibles?limit=100&sortOrder=Desc"+(cursor?"&cursor="+encodeURIComponent(cursor):""),{method:"GET"});
-      if(!hd||hd.status<200||hd.status>=300)throw e;
+      if(!hd||hd.status<200||hd.status>=300){e.private=!!hd&&hd.status===403;throw e;}
       d=JSON.parse(hd.text||"{}");
     }
     for(const it of d.data||[]){inv.items.push(it);inv.rap+=it.recentAveragePrice||0;}
-    if(!d.nextPageCursor)break;cursor=d.nextPageCursor;
+    if(!d.nextPageCursor)break;cursor=d.nextPageCursor;if(page===9)inv.capped=true;
   }
   inv.items.sort((a,b)=>(b.recentAveragePrice||0)-(a.recentAveragePrice||0));
   return inv;
@@ -407,7 +407,7 @@ async function runScan(){
     while(queue.length){
       const u=queue.shift();
       try{const inv=await scanInventory(u.id);results.push({...u,...inv,presence:presence[u.id]});}
-      catch(e){results.push({...u,rap:null,items:[],presence:presence[u.id]});}
+      catch(e){results.push({...u,rap:null,private:!!e.private,items:[],presence:presence[u.id]});}
       done++;note.textContent="scanning "+done+"/"+users.length+"...";
     }
   }
@@ -419,7 +419,7 @@ async function runScan(){
   const topThumbs=await assetThumbs(shown.map(r=>r.items[0]&&r.items[0].assetId).filter(Boolean));
   out.innerHTML=shown.length?shown.map((r,i)=>{
     const top=r.items[0];const state=r.presence?(["offline","online","in game","in studio","invisible"][r.presence.userPresenceType]||""):"";
-    return '<div class="scanCard">'+(heads[i]?'<img class="scanHead" src="'+esc(heads[i])+'" alt="">':"")+'<div class="scanMain"><div class="name">'+esc(r.displayName||r.name)+' <span class="aUser">@'+esc(r.name)+'</span></div><div class="rap">'+(r.rap==null?"inventory private":fmt(r.rap)+" rap · "+usd(r.rap))+'</div><div class="usd">'+r.items.length+' limiteds'+(state?" · "+state:"")+(top?" · top: "+esc(top.name)+" "+fmt(top.recentAveragePrice)+" rap":"")+'</div></div>'+(top&&topThumbs[top.assetId]?'<img class="scanTop" src="'+esc(topThumbs[top.assetId])+'" alt="">':"")+'</div>';
+    return '<div class="scanCard">'+(heads[i]?'<img class="scanHead" src="'+esc(heads[i])+'" alt="">':"")+'<div class="scanMain"><div class="name">'+esc(r.displayName||r.name)+' <span class="aUser">@'+esc(r.name)+'</span></div><div class="rap">'+(r.rap==null?(r.private?"inventory private":"could not scan, try again"):fmt(r.rap)+" rap · "+usd(r.rap))+'</div><div class="usd">'+r.items.length+(r.capped?"+":"")+' limiteds'+(state?" · "+state:"")+(top?" · top: "+esc(top.name)+" "+fmt(top.recentAveragePrice)+" rap":"")+'</div></div>'+(top&&topThumbs[top.assetId]?'<img class="scanTop" src="'+esc(topThumbs[top.assetId])+'" alt="">':"")+'</div>';
   }).join(""):'<div class="note">no limiteds found</div>';
   note.textContent="scanned "+users.length+" players · richest first";
 }

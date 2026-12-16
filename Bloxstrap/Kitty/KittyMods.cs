@@ -56,14 +56,10 @@ namespace Bloxstrap.Kitty
                     .Where(d => File.Exists(Path.Combine(d, "RobloxPlayerBeta.exe")))
                     .OrderByDescending(d => Directory.GetLastWriteTimeUtc(d)).FirstOrDefault();
                 if (version == null) return;
+                // bootstrapper copies modifications into the version folder
+                // and restores originals via its manifest when a mod file
+                // is removed; copying here directly bypassed that restore
                 Generate(version, Paths.Modifications);
-                foreach (string file in Directory.GetFiles(Paths.Modifications, "*.*", SearchOption.AllDirectories))
-                {
-                    string rel = Path.GetRelativePath(Paths.Modifications, file);
-                    string target = Path.Combine(version, rel);
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    try { File.Copy(file, target, true); } catch { }
-                }
             }
             catch { }
         }
@@ -79,15 +75,59 @@ namespace Bloxstrap.Kitty
             {
                 if (On(theme, "pinkTopbar", true))
                     KittyTopbar.Generate(versionDirectory, modificationsDirectory);
+                else
+                    RemoveFolders(versionDirectory, modificationsDirectory, KittyTopbar.Folders);
                 if (On(theme, "kittyCursor", false))
                     Cursor(modificationsDirectory);
+                else
+                    RemoveFiles(versionDirectory, modificationsDirectory, @"content\textures\Cursors\KeyboardMouse", new[] { "ArrowCursor.png", "ArrowFarCursor.png" });
                 if (On(theme, "pinkSky", false))
                     RecolorFolder(versionDirectory, modificationsDirectory, @"content\sky");
+                else
+                    RemoveFolders(versionDirectory, modificationsDirectory, new[] { @"content\sky" });
                 if (On(theme, "oldSounds", false))
                     Sounds(modificationsDirectory);
+                else
+                    RemoveFiles(versionDirectory, modificationsDirectory, @"content\sounds", SoundFiles);
                 Font(theme, modificationsDirectory);
             }
             catch { }
+        }
+
+        private static readonly string[] SoundFiles =
+        {
+            "action_footsteps_plastic.mp3", "action_jump.mp3", "action_get_up.mp3",
+            "action_falling.mp3", "action_jump_land.mp3", "action_swim.mp3", "impact_water.mp3"
+        };
+
+        private static void RemoveFolders(string versionDirectory, string modificationsDirectory, string[] folders)
+        {
+            foreach (string folder in folders)
+            foreach (string root in new[] { modificationsDirectory })
+            {
+                try
+                {
+                    string dir = Path.Combine(root, folder);
+                    if (Directory.Exists(dir))
+                        Directory.Delete(dir, true);
+                }
+                catch { }
+            }
+        }
+
+        private static void RemoveFiles(string versionDirectory, string modificationsDirectory, string folder, string[] files)
+        {
+            foreach (string file in files)
+            foreach (string root in new[] { modificationsDirectory })
+            {
+                try
+                {
+                    string path = Path.Combine(root, folder, file);
+                    if (File.Exists(path))
+                        File.Delete(path);
+                }
+                catch { }
+            }
         }
 
         private static void Cursor(string modificationsDirectory)

@@ -9,11 +9,26 @@ namespace Bloxstrap.Kitty
             App.Settings.Prop.MultiInstance = on;
             try { App.Settings.Save(); } catch { }
             if (on) Start();
+            else
+            {
+                try
+                {
+                    using var stop = new EventWaitHandle(false, EventResetMode.ManualReset, "kitty_multi_instance_stop");
+                    stop.Set();
+                }
+                catch { }
+            }
         }
         public static void Start()
         {
             try
             {
+                try
+                {
+                    using var stop = new EventWaitHandle(false, EventResetMode.ManualReset, "kitty_multi_instance_stop");
+                    stop.Reset();
+                }
+                catch { }
                 if (Mutex.TryOpenExisting("kitty_multi_instance_holder", out var existing))
                 {
                     existing.Dispose();
@@ -34,8 +49,15 @@ namespace Bloxstrap.Kitty
             if (!created)
                 return;
             using var mutex = new Mutex(false, "ROBLOX_singletonMutex");
-            try { mutex.WaitOne(); } catch (AbandonedMutexException) { }
-            Thread.Sleep(Timeout.Infinite);
+            using var stop = new EventWaitHandle(false, EventResetMode.ManualReset, "kitty_multi_instance_stop");
+            int hit;
+            try { hit = WaitHandle.WaitAny(new WaitHandle[] { mutex, stop }); }
+            catch (AbandonedMutexException) { hit = 0; }
+            if (hit == 0)
+            {
+                stop.WaitOne();
+                try { mutex.ReleaseMutex(); } catch { }
+            }
         }
     }
 }

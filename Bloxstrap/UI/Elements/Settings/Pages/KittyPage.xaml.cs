@@ -12,9 +12,9 @@ namespace Bloxstrap.UI.Elements.Settings.Pages
             MultiInstanceToggle.IsChecked = Kitty.KittyMultiInstance.Enabled;
             MultiInstanceToggle.Checked += (_, _) => Kitty.KittyMultiInstance.SetEnabled(true);
             MultiInstanceToggle.Unchecked += (_, _) => Kitty.KittyMultiInstance.SetEnabled(false);
-            OverlayToggle.IsChecked = Kitty.KittyOverlay.Enabled;
-            OverlayToggle.Checked += (_, _) => Kitty.KittyOverlay.SetEnabled(true);
-            OverlayToggle.Unchecked += (_, _) => Kitty.KittyOverlay.SetEnabled(false);
+            OverlayToggle.IsChecked = App.Settings.Prop.SpaceTabOverlay;
+            OverlayToggle.Checked += (_, _) => { App.Settings.Prop.SpaceTabOverlay = true; App.Settings.Save(); Kitty.KittyOverlay.SetEnabled(true); };
+            OverlayToggle.Unchecked += (_, _) => { App.Settings.Prop.SpaceTabOverlay = false; App.Settings.Save(); Kitty.KittyOverlay.SetEnabled(false); };
 
             AddAccountButton.Click += async (_, _) =>
             {

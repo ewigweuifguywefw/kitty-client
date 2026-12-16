@@ -21,7 +21,7 @@ namespace Bloxstrap
 #endif
         public const string ProjectOwner = "bless";
         public const string ProjectRepository = "ewigweuifguywefw/kitty-client";
-        public const long KittyBuildStamp = 2026121651;
+        public const long KittyBuildStamp = 2026121652;
 
         public const string RobloxPlayerAppName = "RobloxPlayerBeta";
         public const string RobloxStudioAppName = "RobloxStudioBeta";
@@ -412,6 +412,7 @@ namespace Bloxstrap
                     Logger.WriteLine(LOG_IDENT, "Logger not initialized, continuing launch.");
 
                 Settings.Load();
+                try { if (!Settings.Prop.SpaceTabOverlay) Kitty.KittyOverlay.SetEnabled(false); } catch { }
                 try { if (Settings.Prop.MultiInstance) Kitty.KittyMultiInstance.Start(); } catch { }
                 State.Load();
                 FastFlags.Load();

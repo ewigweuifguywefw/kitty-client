@@ -34,8 +34,9 @@ namespace Bloxstrap.Kitty
 
         private static readonly object _lock = new();
         private static Store? _store;
+        private static DateTime _storeWriteUtc;
         private static HttpListener? _listener;
-        private static readonly HttpClient _http = new();
+        private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
         public static event Action? Changed;
         public static string PairingCode { get; private set; } = "";
@@ -45,18 +46,23 @@ namespace Bloxstrap.Kitty
 
         private static Store Load()
         {
-            if (_store != null)
-                return _store;
             try
             {
                 if (File.Exists(FilePath))
-                    _store = JsonSerializer.Deserialize<Store>(File.ReadAllText(FilePath)) ?? new Store();
-                else
+                {
+                    DateTime writeUtc = File.GetLastWriteTimeUtc(FilePath);
+                    if (_store == null || writeUtc != _storeWriteUtc)
+                    {
+                        _store = JsonSerializer.Deserialize<Store>(File.ReadAllText(FilePath)) ?? new Store();
+                        _storeWriteUtc = writeUtc;
+                    }
+                }
+                else if (_store == null)
                     _store = new Store();
             }
             catch
             {
-                _store = new Store();
+                _store ??= new Store();
             }
             return _store;
         }
@@ -64,7 +70,10 @@ namespace Bloxstrap.Kitty
         private static void Save()
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(Load(), new JsonSerializerOptions { WriteIndented = true }));
+            string tmp = FilePath + "." + Environment.ProcessId + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(_store ?? Load(), new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, FilePath, true);
+            _storeWriteUtc = File.GetLastWriteTimeUtc(FilePath);
         }
 
         public static List<KittyAccount> All()

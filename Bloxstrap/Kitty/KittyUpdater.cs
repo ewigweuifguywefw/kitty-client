@@ -5,7 +5,7 @@ namespace Bloxstrap.Kitty
 {
     public static class KittyUpdater
     {
-        private static bool _checked;
+        private static DateTime _lastCheckUtc = DateTime.MinValue;
         private static void Log(string msg)
         {
             try {
@@ -19,8 +19,8 @@ namespace Bloxstrap.Kitty
         public static async Task<bool> CheckForUpdates(Action? onUpdateFound = null, LaunchMode launchMode = LaunchMode.None)
         {
             const string LOG_IDENT = "KittyUpdater::CheckForUpdates";
-            if (_checked) return false;
-            _checked = true;
+            if (DateTime.UtcNow - _lastCheckUtc < TimeSpan.FromMinutes(10)) return false;
+            _lastCheckUtc = DateTime.UtcNow;
             try { return await CheckForUpdatesInner(onUpdateFound, launchMode); }
             catch (Exception ex) { try { App.Logger.WriteException(LOG_IDENT, ex); } catch { } return false; }
         }

@@ -7,7 +7,7 @@ namespace Bloxstrap.Kitty
 {
     public static class KittyTopbar
     {
-        private static readonly string[] Folders =
+        public static readonly string[] Folders =
         {
             @"content\textures\ui\TopBar",
             @"content\textures\SelfView",

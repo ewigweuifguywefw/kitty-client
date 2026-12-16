@@ -385,13 +385,12 @@ namespace Bloxstrap
 
             Filesystem.AssertReadOnly(Paths.Application);
 
-            using (var ipl = new InterProcessLock("AutoUpdater", TimeSpan.FromSeconds(5)))
+            var ipl = new InterProcessLock("AutoUpdater", TimeSpan.FromSeconds(5));
+            if (!ipl.IsAcquired)
             {
-                if (!ipl.IsAcquired)
-                {
-                    App.Logger.WriteLine(LOG_IDENT, "Failed to update! (Could not obtain singleton mutex)");
-                    return;
-                }
+                App.Logger.WriteLine(LOG_IDENT, "Failed to update! (Could not obtain singleton mutex)");
+                ipl.Dispose();
+                return;
             }
 
             // prior to 2.8.0, auto-updating was handled with this... bruteforce method
@@ -425,12 +424,15 @@ namespace Bloxstrap
                     {
                         App.Logger.WriteLine(LOG_IDENT, "Failed to update! (Could not get write permissions after 10 tries/5 seconds)");
                         App.Logger.WriteException(LOG_IDENT, ex);
+                        ipl.Dispose();
                         return;
                     }
 
                     Thread.Sleep(500);
                 }
             }
+
+            ipl.Dispose();
 
             using (var uninstallKey = Registry.CurrentUser.CreateSubKey(App.UninstallKey))
             {

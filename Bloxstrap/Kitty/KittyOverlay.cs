@@ -34,6 +34,8 @@ namespace Bloxstrap.Kitty
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vk);
+        [DllImport("user32.dll")]
         private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int count);
@@ -135,14 +137,14 @@ namespace Bloxstrap.Kitty
                 bool up = msg == WM_KEYUP || msg == WM_SYSKEYUP;
 
                 if (vk == VK_SPACE)
-                    _spaceHeld = down;
+                    _spaceHeld = down && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0;
 
                 if (vk == VK_TAB && up)
                     _tabHeld = false;
 
-                if (vk == VK_TAB && _spaceHeld && down)
+                if (vk == VK_TAB && _spaceHeld && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0 && down)
                 {
-                    if (!_tabHeld && (_desiredOpen || ForegroundMode() != null))
+                    if (!_tabHeld && OverlayAllowed() && (_desiredOpen || ForegroundMode() != null))
                         Application.Current?.Dispatcher.BeginInvoke(Toggle);
                     _tabHeld = true;
                     return (IntPtr)1;
@@ -160,6 +162,20 @@ namespace Bloxstrap.Kitty
                 }
             }
             return CallNextHookEx(_hook, nCode, wParam, lParam);
+        }
+
+        private static bool OverlayAllowed()
+        {
+            try
+            {
+                if (!Paths.Initialized) return true;
+                string file = Path.Combine(Paths.Base, "Settings.json");
+                if (!File.Exists(file)) return true;
+                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                return !doc.RootElement.TryGetProperty("SpaceTabOverlay", out var v)
+                    || v.ValueKind != JsonValueKind.False;
+            }
+            catch { return true; }
         }
 
         public static string? ForegroundMode()
