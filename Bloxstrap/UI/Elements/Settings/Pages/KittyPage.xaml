@@ -24,6 +24,10 @@
             </StackPanel>
         </Border>
         <ui:CardControl Margin="0,0,0,8">
+            <ui:CardControl.Header><TextBlock Text="multi-instance" /></ui:CardControl.Header>
+            <ui:ToggleSwitch x:Name="MultiInstanceToggle" />
+        </ui:CardControl>
+        <ui:CardControl Margin="0,0,0,8">
             <ui:CardControl.Header><TextBlock Text="space+tab overlay" /></ui:CardControl.Header>
             <ui:ToggleSwitch x:Name="OverlayToggle" IsChecked="True" />
         </ui:CardControl>

@@ -9,6 +9,9 @@ namespace Bloxstrap.UI.Elements.Settings.Pages
         public KittyPage()
         {
             InitializeComponent();
+            MultiInstanceToggle.IsChecked = Kitty.KittyMultiInstance.Enabled;
+            MultiInstanceToggle.Checked += (_, _) => Kitty.KittyMultiInstance.SetEnabled(true);
+            MultiInstanceToggle.Unchecked += (_, _) => Kitty.KittyMultiInstance.SetEnabled(false);
             OverlayToggle.IsChecked = Kitty.KittyOverlay.Enabled;
             OverlayToggle.Checked += (_, _) => Kitty.KittyOverlay.SetEnabled(true);
             OverlayToggle.Unchecked += (_, _) => Kitty.KittyOverlay.SetEnabled(false);
