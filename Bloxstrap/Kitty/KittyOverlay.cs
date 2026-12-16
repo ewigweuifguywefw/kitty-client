@@ -93,9 +93,16 @@ namespace Bloxstrap.Kitty
                 Show();
         }
 
-        public static void Show()
+        public static void Show() => Show("game");
+
+        public static void Show(string mode)
         {
-            _window ??= new KittyOverlayWindow();
+            if (_window != null && _window.Mode != mode)
+            {
+                _window.Close();
+                _window = null;
+            }
+            _window ??= new KittyOverlayWindow(mode);
             _window.Show();
             _window.Activate();
             _window.Focus();
@@ -106,10 +113,12 @@ namespace Bloxstrap.Kitty
 
     public class KittyOverlayWindow : Window
     {
+        public string Mode { get; }
         private readonly WebView2 _web = new();
 
-        public KittyOverlayWindow()
+        public KittyOverlayWindow(string mode = "game")
         {
+            Mode = mode;
             Title = "kitty";
             Icon = new BitmapImage(new Uri("pack://application:,,,/Resources/KittyLogo.png"));
             Width = 430;
@@ -192,7 +201,7 @@ namespace Bloxstrap.Kitty
                     "kitty.tools", dir, Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
                 _web.CoreWebView2.WebMessageReceived += OnWebMessage;
                 SyncRobloxCookie();
-                _web.Source = new Uri("https://kitty.tools/popup.html");
+                _web.Source = new Uri("https://kitty.tools/popup.html?mode=" + Mode);
             }
             catch
             {

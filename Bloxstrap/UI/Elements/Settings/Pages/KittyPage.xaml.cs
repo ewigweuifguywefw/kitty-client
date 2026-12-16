@@ -29,6 +29,7 @@ namespace Bloxstrap.UI.Elements.Settings.Pages
                 RenderAccounts();
             };
 
+            OpenToolsButton.Click += (_, _) => Kitty.KittyOverlay.Show("menu");
             Kitty.KittyAccounts.Changed += () => Dispatcher.BeginInvoke(RenderAccounts);
             RenderAccounts();
         }

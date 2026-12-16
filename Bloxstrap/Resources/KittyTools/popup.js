@@ -245,6 +245,7 @@ async function lookupAccount() {
     let html = '<div class="aHead">' + (avatar[0] || headshot[0] ? '<img src="' + esc(avatar[0] || headshot[0]) + '" alt="">' : "") +
       '<div><div class="aName">' + esc(user.displayName || user.name) + '</div><div class="aUser">@' + esc(user.name) + "</div>" +
       (user.hasVerifiedBadge ? '<div class="aUser">verified</div>' : "") + "</div></div>";
+    html += section("value", row("rap", '<span id="aRap">loading</span>') + row("usd", '<span id="aUsd">loading</span>'));
     html += section("account", row("user id", user.id) + row("created", new Date(user.created).toLocaleDateString("en-US")) + row("age", ageText(user.created) + " old") + (user.isBanned ? row("status", "banned") : "") + (user.description ? '<div class="aBio">' + esc(user.description) + "</div>" : ""));
     accountSummary = user.displayName + " (@" + user.name + ") id " + user.id + ", created " + new Date(user.created).toLocaleDateString("en-US") + ", " + ageText(user.created) + " old";
     $("accountResults").innerHTML = html + '<div id="aRest"></div><button id="aCopy" class="wide">copy summary</button>';
@@ -274,7 +275,15 @@ async function lookupAccount() {
       const inv = {rap: 0, items: []};
       let cursor = "";
       for (let page = 0; page < 10; page++) {
-        const d = await fetchJson("https://inventory.roproxy.com/v1/users/" + userId + "/assets/collectibles?limit=100&sortOrder=Desc" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+        let d;
+        try {
+          d = await fetchJson("https://inventory.roproxy.com/v1/users/" + userId + "/assets/collectibles?limit=100&sortOrder=Desc" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+        } catch (e) {
+          if (!window.kittyHostFetch) throw e;
+          const hd = await window.kittyHostFetch("https://inventory.roblox.com/v1/users/" + userId + "/assets/collectibles?limit=100&sortOrder=Desc" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), {method: "GET"});
+          if (!hd || hd.status < 200 || hd.status >= 300) throw e;
+          d = JSON.parse(hd.text || "{}");
+        }
         for (const it of d.data || []) { inv.items.push(it); inv.rap += it.recentAveragePrice || 0; }
         if (!d.nextPageCursor) break;
         cursor = d.nextPageCursor;
@@ -283,8 +292,12 @@ async function lookupAccount() {
       const thumbs = await assetThumbs(top.map((t) => t.assetId));
       rest.push(section("inventory", row("rap", fmt(inv.rap)) + row("usd", usd(inv.rap)) + row("limiteds", fmt(inv.items.length)) +
         (top.length ? '<div class="cards grid">' + top.map((t) => '<div class="card">' + (thumbs[t.assetId] ? '<img src="' + esc(thumbs[t.assetId]) + '" alt="">' : "") + '<div class="name">' + esc(t.name) + '</div><div class="rap">' + fmt(t.recentAveragePrice) + ' rap</div><div class="usd">' + usd(t.recentAveragePrice) + "</div></div>").join("") + "</div>" : "")));
+      const rapEl = $("aRap"); if (rapEl) rapEl.textContent = fmt(inv.rap);
+      const usdEl = $("aUsd"); if (usdEl) usdEl.textContent = usd(inv.rap);
       accountSummary += ", rap " + fmt(inv.rap) + " (" + usd(inv.rap) + "), " + inv.items.length + " limiteds";
     } catch (e) {
+      const rapEl = $("aRap"); if (rapEl) rapEl.textContent = "private";
+      const usdEl = $("aUsd"); if (usdEl) usdEl.textContent = "private";
       rest.push(section("inventory", row("inventory", "private")));
     }
     try {
@@ -331,6 +344,16 @@ function switchTab(name) {
 document.querySelectorAll("nav button").forEach((b) => {
   b.addEventListener("click", () => switchTab(b.dataset.tab));
 });
+const kittyMode = new URLSearchParams(location.search).get("mode");
+const kittyTabs = kittyMode === "game" ? ["trade", "limiteds", "account"]
+  : kittyMode === "menu" ? ["sandbox", "alts", "vault", "customize"] : null;
+if (kittyTabs) {
+  document.querySelectorAll("nav button").forEach((b) => {
+    if (!kittyTabs.includes(b.dataset.tab)) b.remove();
+  });
+  document.querySelector("nav").style.gridTemplateColumns = "repeat(" + kittyTabs.length + ",1fr)";
+  switchTab(kittyTabs[0]);
+}
 
 renderTrade();
 
