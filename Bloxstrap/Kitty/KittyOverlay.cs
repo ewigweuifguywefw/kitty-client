@@ -41,6 +41,8 @@ namespace Bloxstrap.Kitty
         private static IntPtr _hook = IntPtr.Zero;
         private static bool _spaceHeld;
         private static KittyOverlayWindow? _window;
+        private static bool _desiredOpen;
+        private static Timer? _focusTimer;
 
         public static bool Enabled { get; private set; }
 
@@ -121,10 +123,39 @@ namespace Bloxstrap.Kitty
 
         public static void Toggle()
         {
-            if (_window is { IsVisible: true })
+            if (_desiredOpen)
+            {
+                _desiredOpen = false;
                 Hide();
+            }
             else
+            {
+                _desiredOpen = true;
                 Show(ForegroundMode() ?? "menu");
+                _focusTimer ??= new Timer(_ => CheckFocus(), null, 400, 400);
+            }
+        }
+
+        private static void CheckFocus()
+        {
+            try
+            {
+                if (!_desiredOpen || _window == null) return;
+                string? mode = ForegroundMode();
+                Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    if (!_desiredOpen || _window == null) return;
+                    if (mode == null)
+                    {
+                        if (_window.IsVisible) _window.Hide();
+                    }
+                    else if (!_window.IsVisible)
+                    {
+                        _window.Show();
+                    }
+                });
+            }
+            catch { }
         }
 
         public static void Show() => Show("game");
@@ -142,12 +173,18 @@ namespace Bloxstrap.Kitty
                 _window = null;
             }
             _window ??= new KittyOverlayWindow(mode);
+            _desiredOpen = true;
+            _focusTimer ??= new Timer(_ => CheckFocus(), null, 400, 400);
             _window.Show();
             _window.Activate();
             _window.Focus();
         }
 
-        public static void Hide() => _window?.Hide();
+        public static void Hide()
+        {
+            _desiredOpen = false;
+            _window?.Hide();
+        }
     }
 
     public class KittyOverlayWindow : Window
