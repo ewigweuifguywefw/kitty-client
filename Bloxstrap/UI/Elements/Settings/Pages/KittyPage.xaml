@@ -11,8 +11,7 @@
                 <StackPanel x:Name="AccountsList" />
                 <TextBlock x:Name="AccountsStatus" Margin="0,4,0,8" Opacity="0.75" />
                 <StackPanel Orientation="Horizontal">
-                    <ui:Button x:Name="AddAccountButton" Content="log in with browser" Margin="0,0,8,0" />
-                    <TextBlock x:Name="PairingText" VerticalAlignment="Center" Opacity="0.75" />
+                    <ui:Button x:Name="AddAccountButton" Content="add account" Margin="0,0,8,0" />
                 </StackPanel>
             </StackPanel>
         </Border>

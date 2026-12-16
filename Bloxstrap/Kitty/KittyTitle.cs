@@ -22,6 +22,7 @@ namespace Bloxstrap.Kitty
         private static extern IntPtr SetClassLongPtr(IntPtr hWnd, int index, IntPtr value);
 
         private static IntPtr _icon;
+        private static System.Drawing.Icon? _iconObj;
 
         private static Timer? _timer;
         private static string TitlesFile => Path.Combine(
@@ -82,7 +83,7 @@ namespace Bloxstrap.Kitty
                         }
                         if (_icon == IntPtr.Zero)
                         {
-                            try { _icon = System.Drawing.Icon.ExtractAssociatedIcon(Paths.Process)?.Handle ?? IntPtr.Zero; }
+                            try { _iconObj = System.Drawing.Icon.ExtractAssociatedIcon(Paths.Process); _icon = _iconObj?.Handle ?? IntPtr.Zero; }
                             catch { }
                         }
                         if (_icon != IntPtr.Zero)

@@ -16,15 +16,10 @@ namespace Bloxstrap.UI.Elements.Settings.Pages
             OverlayToggle.Checked += (_, _) => Kitty.KittyOverlay.SetEnabled(true);
             OverlayToggle.Unchecked += (_, _) => Kitty.KittyOverlay.SetEnabled(false);
 
-            Kitty.KittyAccounts.StartZenListener();
-            PairingText.Text = string.IsNullOrEmpty(Kitty.KittyAccounts.PairingCode)
-                ? ""
-                : "zen pairing code " + Kitty.KittyAccounts.PairingCode;
-
             AddAccountButton.Click += async (_, _) =>
             {
                 AddAccountButton.IsEnabled = false;
-                AccountsStatus.Text = "log in in the window that opened";
+                AccountsStatus.Text = "";
                 var owner = Window.GetWindow(this);
                 var account = owner == null ? null : await Kitty.KittyAccounts.LoginWithBrowser(owner);
                 AccountsStatus.Text = account == null ? "login cancelled" : "saved @" + account.Name;
