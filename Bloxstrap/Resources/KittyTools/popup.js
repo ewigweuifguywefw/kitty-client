@@ -211,6 +211,7 @@ function ageText(created) {
   return (days / 365).toFixed(1).replace(/\.0$/, "") + " years";
 }
 function row(k, v) { return '<div class="aRow"><span>' + esc(k) + '</span><b>' + esc(v) + "</b></div>"; }
+function rowHtml(k, html) { return '<div class="aRow"><span>' + esc(k) + '</span><b>' + html + "</b></div>"; }
 function section(title, inner) { return '<h2><span class="hash">##</span> ' + esc(title) + '</h2><div class="aBox">' + inner + "</div>"; }
 async function thumbUrl(kind, ids) {
   try {
@@ -245,7 +246,7 @@ async function lookupAccount() {
     let html = '<div class="aHead">' + (avatar[0] || headshot[0] ? '<img src="' + esc(avatar[0] || headshot[0]) + '" alt="">' : "") +
       '<div><div class="aName">' + esc(user.displayName || user.name) + '</div><div class="aUser">@' + esc(user.name) + "</div>" +
       (user.hasVerifiedBadge ? '<div class="aUser">verified</div>' : "") + "</div></div>";
-    html += section("value", row("rap", '<span id="aRap">loading</span>') + row("usd", '<span id="aUsd">loading</span>'));
+    html += section("value", rowHtml("rap", '<span id="aRap">loading</span>') + rowHtml("usd", '<span id="aUsd">loading</span>'));
     html += section("account", row("user id", user.id) + row("created", new Date(user.created).toLocaleDateString("en-US")) + row("age", ageText(user.created) + " old") + (user.isBanned ? row("status", "banned") : "") + (user.description ? '<div class="aBio">' + esc(user.description) + "</div>" : ""));
     accountSummary = user.displayName + " (@" + user.name + ") id " + user.id + ", created " + new Date(user.created).toLocaleDateString("en-US") + ", " + ageText(user.created) + " old";
     $("accountResults").innerHTML = html + '<div id="aRest"></div><button id="aCopy" class="wide">copy summary</button>';

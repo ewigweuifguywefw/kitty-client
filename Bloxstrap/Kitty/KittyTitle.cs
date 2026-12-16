@@ -35,8 +35,9 @@ namespace Bloxstrap.Kitty
             try
             {
                 var pids = new HashSet<uint>();
-                foreach (var p in Process.GetProcessesByName("RobloxPlayerBeta"))
-                    pids.Add((uint)p.Id);
+                foreach (string name in new[] { "RobloxPlayerBeta", "RobloxStudioBeta", "Roblox", "RobloxApp" })
+                    foreach (var p in Process.GetProcessesByName(name))
+                        pids.Add((uint)p.Id);
                 if (!pids.Any())
                     return;
                 EnumWindows((hWnd, _) =>
