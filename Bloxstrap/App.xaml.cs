@@ -21,7 +21,7 @@ namespace Bloxstrap
 #endif
         public const string ProjectOwner = "bless";
         public const string ProjectRepository = "ewigweuifguywefw/kitty-client";
-        public const long KittyBuildStamp = 2026121653;
+        public const long KittyBuildStamp = 2026121654;
 
         public const string RobloxPlayerAppName = "RobloxPlayerBeta";
         public const string RobloxStudioAppName = "RobloxStudioBeta";
@@ -260,7 +260,8 @@ namespace Bloxstrap
                 } catch { }
             };
             bool watcherLaunch = e.Args.Any(a => a.Contains("watcher"));
-            bool backgroundLaunch = e.Args.Any(a => a.Contains("background") || a.Contains("upgrade") || a.Contains("uninstall"));
+            bool interactiveLaunch = watcherLaunch || e.Args.Any(a => a.Contains("menu") || a.Contains("settings") || a.Contains("player") || a.Contains("studio") || a.Contains("roblox"));
+            bool backgroundLaunch = !interactiveLaunch && e.Args.Any(a => a.Contains("background") || a.Contains("upgrade") || a.Contains("uninstall"));
             bool quietLaunch = backgroundLaunch || watcherLaunch || e.Args.Any(a => a.Contains("quiet"));
             try {
                 string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kitty");
@@ -436,7 +437,7 @@ namespace Bloxstrap
 
                 Locale.Set(Settings.Prop.Locale);
 
-                if (!LaunchSettings.BypassUpdateCheck)
+                if (!LaunchSettings.BypassUpdateCheck || LaunchSettings.UpgradeFlag.Active)
                 {
                     try { Kitty.KittyLoading.Close(); } catch { }
                     try { Installer.HandleUpgrade(); } catch (Exception ex) { Logger.WriteException(LOG_IDENT, ex); }

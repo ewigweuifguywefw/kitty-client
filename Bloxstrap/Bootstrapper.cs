@@ -766,12 +766,12 @@ namespace Bloxstrap
         #region App Install
         private async Task<bool> CheckForUpdates()
         {
-            return await KittyUpdater.CheckForUpdates(() =>
+            return await KittyUpdater.CheckForUpdates(force: true, onUpdateFound: () =>
             {
                 if (Dialog is not null)
                     Dialog.CancelEnabled = false;
                 SetStatus(Strings.Bootstrapper_Status_UpgradingBloxstrap);
-            }, _launchMode);
+            }, launchMode: _launchMode);
         }
         #endregion
 

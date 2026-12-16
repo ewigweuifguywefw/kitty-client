@@ -205,7 +205,12 @@ namespace Bloxstrap.Kitty
                         _styled.Remove(hWnd);
                     }
 
-                    MakeBorderless(hWnd);
+                    string? original = current == "kitty" ? OriginalTitle(hWnd) : current;
+                    bool menuWindow = isFrameHost || string.IsNullOrEmpty(original) || original == "Roblox";
+                    if (menuWindow)
+                        MakeBorderless(hWnd);
+                    else
+                        RestoreCaption(hWnd);
 
                     seen.Add(hWnd);
                     if (_styled.Contains(hWnd))
@@ -236,6 +241,19 @@ namespace Bloxstrap.Kitty
                 _styled.IntersectWith(seen);
             }
             catch { }
+        }
+
+        private static void RestoreCaption(IntPtr hWnd)
+        {
+            const long WS_CAPTION = 0x00C00000;
+            const long WS_CHILD = 0x40000000;
+            if (GetWindow(hWnd, 4) != IntPtr.Zero)
+                return;
+            long style = GetWindowLongPtr(hWnd, -16).ToInt64();
+            if ((style & WS_CHILD) != 0 || (style & WS_CAPTION) == WS_CAPTION)
+                return;
+            SetWindowLongPtr(hWnd, -16, new IntPtr(style | WS_CAPTION));
+            SetWindowPos(hWnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
         }
 
         private static void MakeBorderless(IntPtr hWnd)

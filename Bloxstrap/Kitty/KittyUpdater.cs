@@ -16,10 +16,10 @@ namespace Bloxstrap.Kitty
             try { App.Logger.WriteLine("KittyUpdater", msg); } catch { }
         }
 
-        public static async Task<bool> CheckForUpdates(Action? onUpdateFound = null, LaunchMode launchMode = LaunchMode.None)
+        public static async Task<bool> CheckForUpdates(Action? onUpdateFound = null, LaunchMode launchMode = LaunchMode.None, bool force = false)
         {
             const string LOG_IDENT = "KittyUpdater::CheckForUpdates";
-            if (DateTime.UtcNow - _lastCheckUtc < TimeSpan.FromMinutes(10)) return false;
+            if (!force && DateTime.UtcNow - _lastCheckUtc < TimeSpan.FromMinutes(10)) return false;
             _lastCheckUtc = DateTime.UtcNow;
             try { return await CheckForUpdatesInner(onUpdateFound, launchMode); }
             catch (Exception ex) { try { App.Logger.WriteException(LOG_IDENT, ex); } catch { } return false; }

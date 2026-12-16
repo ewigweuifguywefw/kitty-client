@@ -196,7 +196,10 @@ namespace Bloxstrap.Kitty
                     var frameTitle = new System.Text.StringBuilder(256);
                     GetWindowText(hWnd, frameTitle, frameTitle.Capacity);
                     string t = frameTitle.ToString();
-                    return t == "Roblox" || t == "kitty" ? "menu" : null;
+                    string? originalFrame = t == "kitty" ? KittyTitle.OriginalTitle(hWnd) : t;
+                    if (originalFrame == "Roblox" || string.IsNullOrEmpty(originalFrame))
+                        return KittyLifecycle.RobloxRunning() ? "menu" : null;
+                    return KittyLifecycle.RobloxRunning() ? "game" : null;
                 }
                 if (!name.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)
                     && !name.Equals("RobloxPlayer", StringComparison.OrdinalIgnoreCase)

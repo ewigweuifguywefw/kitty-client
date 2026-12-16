@@ -60,18 +60,17 @@ namespace Bloxstrap
                 && !App.LaunchSettings.UpgradeFlag.Active
                 && App.Settings.Prop.CheckForUpdates)
             {
-                _ = Task.Run(async () =>
+                try
                 {
-                    try
+                    bool updated = Task.Run(() => KittyUpdater.CheckForUpdates(force: true)).GetAwaiter().GetResult();
+                    if (updated)
                     {
-                        if (await KittyUpdater.CheckForUpdates())
-                        {
-                            App.Logger.WriteLine(LOG_IDENT, "Update started, closing old version");
-                            App.Terminate();
-                        }
+                        App.Logger.WriteLine(LOG_IDENT, "Update started, closing old version");
+                        App.Terminate();
+                        return;
                     }
-                    catch { }
-                });
+                }
+                catch { }
             }
 #endif
 
@@ -325,6 +324,24 @@ namespace Bloxstrap
             // - watcher task: runs activity watcher + waiting for roblox to close, terminates when it has
 
             var watcher = new Watcher();
+
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(5));
+                    try
+                    {
+                        if (App.Settings.Prop.CheckForUpdates && await KittyUpdater.CheckForUpdates(force: true))
+                        {
+                            App.Logger.WriteLine(LOG_IDENT, "Watcher update started, closing old version");
+                            App.Terminate();
+                            return;
+                        }
+                    }
+                    catch { }
+                }
+            });
 
             Task.Run(watcher.Run).ContinueWith(t => 
             {
