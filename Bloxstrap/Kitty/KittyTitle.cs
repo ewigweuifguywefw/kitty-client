@@ -54,7 +54,7 @@ namespace Bloxstrap.Kitty
 
         public static void Start()
         {
-            _timer ??= new Timer(_ => Apply(), null, 1500, 2000);
+            _timer ??= new Timer(_ => Apply(), null, 300, 1000);
         }
 
         private static void Apply()
@@ -62,19 +62,19 @@ namespace Bloxstrap.Kitty
             try
             {
                 var pids = new HashSet<uint>();
-                foreach (string name in new[] { "RobloxPlayerBeta", "RobloxStudioBeta", "Roblox", "RobloxApp" })
+                foreach (string name in new[] { "RobloxPlayerBeta", "RobloxStudioBeta", "Roblox", "RobloxApp", "RobloxPlayer", "Windows10Universal", "ApplicationFrameHost" })
                     foreach (var p in Process.GetProcessesByName(name))
                         pids.Add((uint)p.Id);
-                if (!pids.Any())
-                    return;
                 EnumWindows((hWnd, _) =>
                 {
                     GetWindowThreadProcessId(hWnd, out uint pid);
-                    if (pids.Contains(pid) && IsWindowVisible(hWnd))
+                    if (IsWindowVisible(hWnd))
                     {
                         var sb = new StringBuilder(256);
                         GetWindowText(hWnd, sb, sb.Capacity);
                         string current = sb.ToString();
+                        if (!pids.Contains(pid) && current != "Roblox")
+                            return true;
                         if (current != "kitty")
                         {
                             RecordOriginalTitle(hWnd, current);
