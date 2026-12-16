@@ -102,7 +102,7 @@ namespace Bloxstrap.Kitty
                 GetWindowThreadProcessId(hWnd, out uint pid);
                 using var process = Process.GetProcessById((int)pid);
                 string name = process.ProcessName;
-                if (name.Equals(App.ProjectName, StringComparison.OrdinalIgnoreCase))
+                if (name.StartsWith("kitty", StringComparison.OrdinalIgnoreCase))
                     return _window?.Mode ?? "menu";
                 if (!name.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)
                     && !name.Equals("RobloxStudioBeta", StringComparison.OrdinalIgnoreCase)
@@ -234,7 +234,7 @@ namespace Bloxstrap.Kitty
                 Foreground = Brushes.White,
                 BorderThickness = new Thickness(0)
             };
-            close.Click += (_, _) => Hide();
+            close.Click += (_, _) => KittyOverlay.Hide();
             var logo = new Image
             {
                 Source = new BitmapImage(new Uri("pack://application:,,,/Resources/KittyLogo.png")),
@@ -263,7 +263,7 @@ namespace Bloxstrap.Kitty
             PreviewKeyDown += (_, e) =>
             {
                 if (e.Key == Key.Escape)
-                    Hide();
+                    KittyOverlay.Hide();
             };
         }
 

@@ -15,10 +15,10 @@
         MinHeight="460"
         SizeToContent="WidthAndHeight"
         ResizeMode="NoResize"
-        Background="{ui:ThemeResource ApplicationBackgroundBrush}"
+        Background="{StaticResource KittyDotGrid}" WindowBackdropType="None" Width="512"
         ExtendsContentIntoTitleBar="True"
         WindowStartupLocation="CenterScreen">
-    <Grid>
+    <Grid Background="{StaticResource KittyDotGrid}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
