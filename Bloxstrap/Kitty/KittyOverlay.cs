@@ -1,0 +1,209 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace Bloxstrap.Kitty
+{
+    public static class KittyOverlay
+    {
+        private const int WH_KEYBOARD_LL = 13;
+        private const int WM_KEYDOWN = 0x0100;
+        private const int WM_KEYUP = 0x0101;
+        private const int WM_SYSKEYDOWN = 0x0104;
+        private const int WM_SYSKEYUP = 0x0105;
+        private const int VK_SPACE = 0x20;
+        private const int VK_TAB = 0x09;
+        private const int VK_ESCAPE = 0x1B;
+
+        private delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SetWindowsHookEx(int idHook, HookProc lpfn, IntPtr hMod, uint dwThreadId);
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [DllImport("user32.dll")]
+        private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
+        private static extern IntPtr GetModuleHandle(string? lpModuleName);
+
+        private static HookProc? _proc;
+        private static IntPtr _hook = IntPtr.Zero;
+        private static bool _spaceHeld;
+        private static KittyOverlayWindow? _window;
+
+        public static bool Enabled { get; private set; }
+
+        public static void SetEnabled(bool enabled)
+        {
+            if (enabled && _hook == IntPtr.Zero)
+            {
+                _proc = HookCallback;
+                _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
+                Enabled = _hook != IntPtr.Zero;
+            }
+            else if (!enabled && _hook != IntPtr.Zero)
+            {
+                UnhookWindowsHookEx(_hook);
+                _hook = IntPtr.Zero;
+                Enabled = false;
+                Hide();
+            }
+        }
+
+        private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            if (nCode >= 0)
+            {
+                int msg = wParam.ToInt32();
+                int vk = Marshal.ReadInt32(lParam);
+                bool down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
+                bool up = msg == WM_KEYUP || msg == WM_SYSKEYUP;
+
+                if (vk == VK_SPACE)
+                    _spaceHeld = down;
+
+                if (vk == VK_TAB && _spaceHeld && down)
+                {
+                    Application.Current?.Dispatcher.BeginInvoke(Toggle);
+                    return (IntPtr)1;
+                }
+
+                if (vk == VK_TAB && _spaceHeld && up)
+                    return (IntPtr)1;
+
+                if (vk == VK_ESCAPE && down && _window is { IsVisible: true })
+                {
+                    Application.Current?.Dispatcher.BeginInvoke(Hide);
+                    return (IntPtr)1;
+                }
+            }
+            return CallNextHookEx(_hook, nCode, wParam, lParam);
+        }
+
+        public static void Toggle()
+        {
+            if (_window is { IsVisible: true })
+                Hide();
+            else
+                Show();
+        }
+
+        public static void Show()
+        {
+            _window ??= new KittyOverlayWindow();
+            _window.Show();
+            _window.Activate();
+            _window.Focus();
+        }
+
+        public static void Hide() => _window?.Hide();
+    }
+
+    public class KittyOverlayWindow : Window
+    {
+        private readonly WebView2 _web = new();
+
+        public KittyOverlayWindow()
+        {
+            Title = "kitty";
+            Width = 430;
+            Height = 640;
+            MinWidth = 340;
+            MinHeight = 420;
+            Topmost = true;
+            ShowInTaskbar = false;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.CanResizeWithGrip;
+            Background = new SolidColorBrush(Color.FromRgb(0x0d, 0x0d, 0x10));
+
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            var header = new Border { Background = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x18)) };
+            var headerGrid = new Grid();
+            var title = new TextBlock
+            {
+                Text = "~$ kitty",
+                Foreground = new SolidColorBrush(Color.FromRgb(0xff, 0x8f, 0xab)),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 14,
+                Margin = new Thickness(12, 8, 0, 0)
+            };
+            var close = new Button
+            {
+                Content = "x",
+                Width = 34,
+                Height = 34,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Background = Brushes.Transparent,
+                Foreground = Brushes.White,
+                BorderThickness = new Thickness(0)
+            };
+            close.Click += (_, _) => Hide();
+            headerGrid.Children.Add(title);
+            headerGrid.Children.Add(close);
+            header.Child = headerGrid;
+            header.MouseLeftButtonDown += (_, e) =>
+            {
+                if (e.ButtonState == MouseButtonState.Pressed)
+                    DragMove();
+            };
+
+            Grid.SetRow(header, 0);
+            Grid.SetRow(_web, 1);
+            grid.Children.Add(header);
+            grid.Children.Add(_web);
+            Content = grid;
+
+            Loaded += async (_, _) => await InitWeb();
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Escape)
+                    Hide();
+            };
+        }
+
+        private async Task InitWeb()
+        {
+            try
+            {
+                string dir = ExtractTools();
+                await _web.EnsureCoreWebView2Async();
+                _web.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                    "kitty.tools", dir, Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+                _web.Source = new Uri("https://kitty.tools/popup.html");
+            }
+            catch
+            {
+            }
+        }
+
+        private static string ExtractTools()
+        {
+            string dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "kitty", "tools");
+            Directory.CreateDirectory(dir);
+            var asm = typeof(KittyOverlayWindow).Assembly;
+            foreach (string name in asm.GetManifestResourceNames())
+            {
+                if (!name.Contains("KittyTools"))
+                    continue;
+                string file = name[(name.LastIndexOf("KittyTools") + "KittyTools".Length)..].TrimStart('.');
+                if (string.IsNullOrEmpty(file))
+                    continue;
+                using Stream? src = asm.GetManifestResourceStream(name);
+                if (src == null)
+                    continue;
+                using FileStream dst = File.Create(Path.Combine(dir, file));
+                src.CopyTo(dst);
+            }
+            return dir;
+        }
+    }
+}

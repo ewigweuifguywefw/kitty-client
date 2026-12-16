@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>kitty roblox utilities</title>
+<link rel="stylesheet" href="popup.css">
+<style>html,body{width:100%!important;height:100%!important;max-height:none!important}</style></head>
+<body>
+<header>
+  <p class="prompt">~$ kitty roblox utilities<span class="cursor"></span></p>
+</header>
+<nav>
+  <button data-tab="trade" class="on">trade</button>
+  <button data-tab="limiteds">limiteds</button>
+  <button data-tab="account">account</button>
+  <button data-tab="sandbox">sandbox</button>
+  <button data-tab="alts">alts</button>
+  <button data-tab="vault">2fa</button>
+  <button data-tab="customize">customize</button>
+</nav>
+<main>
+  <section id="tab-trade" class="tab on">
+    <div class="side">
+      <h2><span class="hash">##</span> you give</h2>
+      <div class="addrow">
+        <input id="giveInput" placeholder="sshf, pstf, item name..." autocomplete="off">
+        <button id="giveAdd">add</button>
+      </div>
+      <div id="giveCards" class="cards"></div>
+      <div class="total"><span>your side</span><b id="giveTotal">0</b><span id="giveUsd">$0.00</span></div>
+    </div>
+    <div class="side">
+      <h2><span class="hash">##</span> you get</h2>
+      <div class="addrow">
+        <input id="getInput" placeholder="sshf, pstf, item name..." autocomplete="off">
+        <button id="getAdd">add</button>
+      </div>
+      <div id="getCards" class="cards"></div>
+      <div class="total"><span>their side</span><b id="getTotal">0</b><span id="getUsd">$0.00</span></div>
+    </div>
+    <div id="verdict">add items to both sides</div>
+  </section>
+  <section id="tab-limiteds" class="tab">
+    <div class="addrow">
+      <input id="limitedInput" placeholder="search limiteds, sshf works" autocomplete="off">
+      <button id="limitedSearch">search</button>
+    </div>
+    <div id="limitedNote" class="note"></div>
+    <div id="limitedCards" class="cards grid"></div>
+  </section>
+  <section id="tab-account" class="tab">
+    <div class="addrow">
+      <input id="accountInput" placeholder="username or user id" autocomplete="off">
+      <button id="accountSearch">look up</button>
+    </div>
+    <div id="accountNote" class="note"></div>
+    <div id="accountResults"></div>
+  </section>
+  <section id="tab-sandbox" class="tab">
+    <div class="sbLayout">
+      <div class="sbPreviewBox">
+        <div class="sbPreview"><img id="sbPreviewImg" alt=""><div id="sbPreviewEmpty"></div><div id="sbPreviewState"></div></div>
+        <div class="total"><span id="sbCount">0 items</span><b id="sbTotal">0 robux</b></div>
+        <button id="sbApply" class="wide">wear what i own</button>
+        <button id="sbLoadWearing" class="wide ghost">load what i am wearing</button>
+        <button id="sbClear" class="wide ghost">clear outfit</button>
+        <div id="sbNote" class="note"></div>
+        <div id="sbUnowned" class="note"></div>
+        <h2><span class="hash">##</span> body</h2>
+        <div class="seg" id="sbTypeSeg"><button data-sbtype="R15">r15</button><button data-sbtype="R6">r6</button></div>
+        <div class="sbColors">
+          <label>head<input type="color" id="sbColorHead"></label>
+          <label>torso<input type="color" id="sbColorTorso"></label>
+          <label>arms<input type="color" id="sbColorArms"></label>
+          <label>legs<input type="color" id="sbColorLegs"></label>
+        </div>
+        <div class="ctl"><label>height</label><input type="range" id="sbScaleHeight" min="0.9" max="1.05" step="0.01"></div>
+        <div class="ctl"><label>width</label><input type="range" id="sbScaleWidth" min="0.7" max="1" step="0.01"></div>
+        <div class="ctl"><label>head size</label><input type="range" id="sbScaleHead" min="0.95" max="1" step="0.01"></div>
+        <div class="ctl"><label>proportion</label><input type="range" id="sbScaleProportion" min="0" max="1" step="0.01"></div>
+        <h2><span class="hash">##</span> wearing in sandbox</h2>
+        <div id="sbItems" class="cards"></div>
+      </div>
+      <div class="sbCatalog">
+        <h2><span class="hash">##</span> catalog</h2>
+        <div class="addrow"><input id="sbInput" placeholder="search the catalog, or paste asset id" autocomplete="off"><button id="sbSearch">search</button></div>
+        <div id="sbCats" class="sbCats"></div>
+        <div id="sbResults" class="cards grid sbGrid"></div>
+        <button id="sbMore" class="wide ghost" hidden>load more</button>
+        <h2><span class="hash">##</span> copy an outfit</h2>
+        <div class="addrow"><input id="sbCopyInput" placeholder="their username or user id" autocomplete="off"><button id="sbCopy">copy</button></div>
+        <h2><span class="hash">##</span> saved outfits</h2>
+        <div class="addrow"><input id="sbOutfitName" placeholder="outfit name" autocomplete="off"><button id="sbSaveOutfit">save</button></div>
+        <div id="sbOutfits"></div>
+        <h2><span class="hash">##</span> share code</h2>
+        <textarea id="sbCode" rows="3" placeholder="paste a kitty outfit code"></textarea>
+        <div class="acts2"><button id="sbExport">copy code</button><button id="sbImport">load code</button></div>
+      </div>
+    </div>
+  </section>
+  <section id="tab-alts" class="tab">
+    <h2><span class="hash">##</span> alt accounts</h2>
+    <div id="altCurrent" class="note">checking who you are...</div>
+    <button id="altSave" class="wide">save current account</button>
+    <div id="altList"></div>
+    <h2><span class="hash">##</span> kitty client</h2>
+    <div class="addrow"><input id="altPair" placeholder="pairing code" autocomplete="off" inputmode="numeric"><button id="altSend">send to client</button></div>
+    <div class="acts2"><button id="altExport" class="ghost">export file</button><button id="altImport" class="ghost">import file</button></div>
+    <input id="altFile" type="file" accept=".json,application/json" hidden>
+    <div id="altNote" class="note"></div>
+  </section>
+  <section id="tab-vault" class="tab">
+    <h2><span class="hash">##</span> 2fa codes</h2>
+    <div id="vaultList"></div>
+    <h2><span class="hash">##</span> add an account</h2>
+    <input id="vaultName" placeholder="account name" autocomplete="off">
+    <textarea id="vaultSecret" rows="3" placeholder="base32 secret, or paste an otpauth:// link" autocomplete="off"></textarea>
+    <button id="vaultAdd" class="wide">add</button>
+    <div id="vaultNote" class="note"></div>
+  </section>
+  <section id="tab-customize" class="tab">
+    <h2><span class="hash">##</span> colors</h2>
+    <div class="ctl"><label>background</label><input type="color" id="cBg"></div>
+    <div class="ctl"><label>surface</label><input type="color" id="cSurface"></div>
+    <div class="ctl"><label>accent</label><input type="color" id="cAccent"></div>
+    <div class="ctl"><label>text</label><input type="color" id="cText"></div>
+    <h2><span class="hash">##</span> font</h2>
+    <div class="seg" id="fontSeg"><button data-font="mono">mono</button><button data-font="rounded">rounded</button><button data-font="default">default</button></div>
+    <div class="ctl"><label>corner radius</label><input type="range" id="cRadius" min="0" max="32"></div>
+    <h2><span class="hash">##</span> background image</h2>
+    <input id="cBgImage" placeholder="https:// image url, blank for none" autocomplete="off">
+    <div class="ctl"><label>dim</label><input type="range" id="cDim" min="0" max="95"></div>
+    <h2><span class="hash">##</span> hide / layout</h2>
+    <label class="tog"><input type="checkbox" id="tEnabled"> theme on</label>
+    <label class="tog"><input type="checkbox" id="tKittyLogo"> kitty logo</label>
+    <label class="tog"><input type="checkbox" id="tSidebar"> hide sidebar</label>
+    <label class="tog"><input type="checkbox" id="tFriends"> hide friends row</label>
+    <label class="tog"><input type="checkbox" id="tRecs"> hide recommendations</label>
+    <label class="tog"><input type="checkbox" id="tFooter"> hide footer</label>
+    <label class="tog"><input type="checkbox" id="tCompact"> compact mode</label>
+    <label class="tog"><input type="checkbox" id="tChat"> hide chat</label>
+    <label class="tog"><input type="checkbox" id="tRobux"> hide robux balance</label>
+    <label class="tog"><input type="checkbox" id="tStreamer"> streamer mode</label>
+    <label class="tog"><input type="checkbox" id="tAvatarToggle"> click items to equip / unequip</label>
+    <h2><span class="hash">##</span> custom css</h2>
+    <textarea id="cCss" rows="5" placeholder="your css here"></textarea>
+    <button id="cReset" class="wide">reset to ascii kitty</button>
+    <div id="cNote" class="note"></div>
+  </section>
+</main>
+<script src="shim.js"></script>
+<script src="data.js"></script>
+<script src="theme.js"></script>
+<script src="popup.js"></script>
+<script src="features.js"></script>
+</body>
+</html>

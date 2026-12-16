@@ -1,0 +1,21 @@
+<ui:UiPage x:Class="Bloxstrap.UI.Elements.Settings.Pages.KittyPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Title="kitty">
+    <StackPanel Margin="0,0,14,14">
+        <TextBlock Text="~$ kitty" FontSize="24" Foreground="#FF8FAB" Margin="0,0,0,14" />
+        <ui:CardControl Margin="0,0,0,8">
+            <ui:CardControl.Header><TextBlock Text="accounts" /></ui:CardControl.Header>
+            <ui:Button Content="add account" />
+        </ui:CardControl>
+        <ui:CardControl Margin="0,0,0,8">
+            <ui:CardControl.Header><TextBlock Text="space+tab overlay" /></ui:CardControl.Header>
+            <ui:ToggleSwitch x:Name="OverlayToggle" IsChecked="True" />
+        </ui:CardControl>
+        <ui:CardControl>
+            <ui:CardControl.Header><TextBlock Text="crosshair" /></ui:CardControl.Header>
+            <ui:ToggleSwitch x:Name="CrosshairToggle" />
+        </ui:CardControl>
+    </StackPanel>
+</ui:UiPage>
