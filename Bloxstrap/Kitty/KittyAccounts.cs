@@ -278,6 +278,7 @@ namespace Bloxstrap.Kitty
                 return false;
             }
             if (App.Settings.Prop.MultiInstance) KittyMultiInstance.Start();
+            KittyMods.ApplyToLatest();
             SetCurrent(account.Id);
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             long tracker = RandomNumberGenerator.GetInt32(10000000, 200000000);
@@ -395,6 +396,7 @@ namespace Bloxstrap.Kitty
                     done = true;
                     Upsert(account);
                     if (App.Settings.Prop.MultiInstance) KittyMultiInstance.Start();
+            KittyMods.ApplyToLatest();
             SetCurrent(account.Id);
                     tcs.TrySetResult(account);
                     window.Close();

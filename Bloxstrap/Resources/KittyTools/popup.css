@@ -144,3 +144,15 @@ body{user-select:none}
 input,textarea{user-select:text}
 
 .scanCard{display:flex;gap:10px;align-items:center;background:var(--kitty-surface,#17171c);border:1px solid #2a2a33;border-radius:16px;padding:10px;margin:8px 0}.scanHead{width:52px;height:52px;border-radius:14px}.scanTop{width:44px;height:44px;border-radius:12px;margin-left:auto}.scanMain{min-width:0}
+
+input[type=color]{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.kittySwatch{width:44px;height:26px;border-radius:99px;border:1px solid var(--border);cursor:pointer;padding:0}
+.kittyPicker{position:fixed;z-index:99;width:220px;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:12px;box-shadow:0 12px 40px #000a}
+.kittyPicker .sv{height:130px;border-radius:12px;position:relative;cursor:crosshair}
+.kittyPicker .hue{height:14px;border-radius:99px;margin-top:10px;cursor:pointer;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.kittyPicker input{width:100%;margin-top:10px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:99px;background:var(--border);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);cursor:pointer}
+input[type=checkbox]{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer;vertical-align:-4px}
+input[type=checkbox]:checked{background:var(--accent)}
+select{appearance:none;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:99px;padding:7px 12px;font:inherit}

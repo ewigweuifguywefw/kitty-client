@@ -10,7 +10,9 @@ namespace Bloxstrap.Kitty
         private static readonly string[] Folders =
         {
             @"content\textures\ui\TopBar",
-            @"content\textures\SelfView"
+            @"content\textures\SelfView",
+            @"content\textures\ui\Menu",
+            @"content\textures\ui\Chat"
         };
 
         public static void Generate(string versionDirectory, string modificationsDirectory)
@@ -26,11 +28,14 @@ namespace Bloxstrap.Kitty
                     string target = Path.Combine(modificationsDirectory, folder);
                     Directory.CreateDirectory(target);
 
-                    foreach (string file in Directory.GetFiles(source, "*.png"))
+                    foreach (string file in Directory.GetFiles(source, "*.png", SearchOption.AllDirectories))
                     {
                         try
                         {
-                            Recolor(file, Path.Combine(target, Path.GetFileName(file)));
+                            string rel = Path.GetRelativePath(source, file);
+                            string output = Path.Combine(target, rel);
+                            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                            Recolor(file, output);
                         }
                         catch
                         {

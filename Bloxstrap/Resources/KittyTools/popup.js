@@ -525,3 +525,31 @@ document.addEventListener("click", (e) => {
   addEventListener("blur", () => { space = false; });
 })();
 if (location.hash.length > 1) switchTab(location.hash.slice(1));
+
+// custom kitty color picker
+document.querySelectorAll("input[type=color]").forEach((input) => {
+  const sw = document.createElement("button");
+  sw.type = "button"; sw.className = "kittySwatch"; sw.style.background = input.value || "#ff8fab";
+  input.after(sw);
+  input.addEventListener("input", () => sw.style.background = input.value);
+  sw.addEventListener("click", (e) => {
+    e.preventDefault();
+    document.querySelector(".kittyPicker")?.remove();
+    const pop = document.createElement("div"); pop.className = "kittyPicker";
+    pop.innerHTML = '<div class="sv"></div><div class="hue"></div><input spellcheck="false">';
+    document.body.appendChild(pop);
+    const r = sw.getBoundingClientRect();
+    pop.style.left = Math.min(innerWidth - 232, Math.max(8, r.left)) + "px";
+    pop.style.top = Math.min(innerHeight - 230, r.bottom + 8) + "px";
+    const sv = pop.querySelector(".sv"), hue = pop.querySelector(".hue"), hex = pop.querySelector("input");
+    let h = 340, sat = 0.45, val = 1;
+    const hexToHsv = (hx) => { const n = parseInt(hx.slice(1), 16), rr = n >> 16 & 255, gg = n >> 8 & 255, bb = n & 255, mx = Math.max(rr,gg,bb), mn = Math.min(rr,gg,bb), d = mx - mn; val = mx/255; sat = mx ? d/mx : 0; h = d ? (mx===rr ? ((gg-bb)/d)%6 : mx===gg ? (bb-rr)/d+2 : (rr-gg)/d+4)*60 : 0; if (h<0) h+=360; };
+    const apply = () => { const c = val*sat, x = c*(1-Math.abs(h/60%2-1)), m = val-c; let rgb=[0,0,0]; if(h<60)rgb=[c,x,0];else if(h<120)rgb=[x,c,0];else if(h<180)rgb=[0,c,x];else if(h<240)rgb=[0,x,c];else if(h<300)rgb=[x,0,c];else rgb=[c,0,x]; const hx="#"+rgb.map(v=>Math.round((v+m)*255).toString(16).padStart(2,"0")).join(""); input.value=hx; hex.value=hx; sw.style.background=hx; sv.style.background=`linear-gradient(transparent,#000),linear-gradient(90deg,#fff,hsl(${h},100%,50%))`; input.dispatchEvent(new Event("input",{bubbles:true})); input.dispatchEvent(new Event("change",{bubbles:true})); };
+    hexToHsv(input.value || "#ff8fab"); apply();
+    const pickSv = (ev) => { const b=sv.getBoundingClientRect(); sat=Math.min(1,Math.max(0,(ev.clientX-b.left)/b.width)); val=1-Math.min(1,Math.max(0,(ev.clientY-b.top)/b.height)); apply(); };
+    sv.addEventListener("pointerdown", (ev) => { pickSv(ev); const mv=(e2)=>pickSv(e2); const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)}; addEventListener("pointermove",mv); addEventListener("pointerup",up); });
+    hue.addEventListener("pointerdown", (ev) => { const b=hue.getBoundingClientRect(); h=Math.min(359,Math.max(0,(ev.clientX-b.left)/b.width*360)); apply(); });
+    hex.addEventListener("change", () => { if (/^#[0-9a-f]{6}$/i.test(hex.value)) { hexToHsv(hex.value); apply(); } });
+    setTimeout(() => document.addEventListener("pointerdown", function close(ev){ if(!pop.contains(ev.target)&&ev.target!==sw){pop.remove();document.removeEventListener("pointerdown",close);} }), 0);
+  });
+});

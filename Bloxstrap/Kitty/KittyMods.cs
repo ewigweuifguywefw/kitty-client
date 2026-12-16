@@ -47,6 +47,27 @@ namespace Bloxstrap.Kitty
             return fallback;
         }
 
+        public static void ApplyToLatest()
+        {
+            try
+            {
+                if (!Paths.Initialized || !Directory.Exists(Paths.Versions)) return;
+                var version = Directory.GetDirectories(Paths.Versions)
+                    .Where(d => File.Exists(Path.Combine(d, "RobloxPlayerBeta.exe")))
+                    .OrderByDescending(d => Directory.GetLastWriteTimeUtc(d)).FirstOrDefault();
+                if (version == null) return;
+                Generate(version, Paths.Modifications);
+                foreach (string file in Directory.GetFiles(Paths.Modifications, "*.*", SearchOption.AllDirectories))
+                {
+                    string rel = Path.GetRelativePath(Paths.Modifications, file);
+                    string target = Path.Combine(version, rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    try { File.Copy(file, target, true); } catch { }
+                }
+            }
+            catch { }
+        }
+
         public static void Generate(string? versionDirectory, string? modificationsDirectory)
         {
             if (string.IsNullOrEmpty(versionDirectory) || string.IsNullOrEmpty(modificationsDirectory)) return;
