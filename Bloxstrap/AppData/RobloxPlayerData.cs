@@ -2,7 +2,7 @@
 {
     public class RobloxPlayerData : CommonAppData, IAppData
     {
-        public string ProductName => "Roblox";
+        public string ProductName => "kitty";
 
         public string BinaryType => "WindowsPlayer";
 

@@ -21,6 +21,12 @@ namespace Bloxstrap.Extensions
         // i'm using multisize icon packs here with sizes 16, 24, 32, 48, 64 and 128
         // use this for generating multisize packs: https://www.aconvert.com/icon/
 
+        private static Icon KittyIcon()
+        {
+            try { return Icon.ExtractAssociatedIcon(Paths.Process) ?? Properties.Resources.IconBloxstrap; }
+            catch { return Properties.Resources.IconBloxstrap; }
+        }
+
         public static Icon GetIcon(this BootstrapperIcon icon)
         {
             const string LOG_IDENT = "BootstrapperIconEx::GetIcon";
@@ -48,12 +54,12 @@ namespace Bloxstrap.Extensions
                     }
                 }
 
-                return customIcon ?? Properties.Resources.IconBloxstrap;
+                return customIcon ?? KittyIcon();
             }
 
             return icon switch
             {
-                BootstrapperIcon.IconBloxstrap => Properties.Resources.IconBloxstrap,
+                BootstrapperIcon.IconBloxstrap => KittyIcon(),
                 BootstrapperIcon.Icon2008 => Properties.Resources.Icon2008,
                 BootstrapperIcon.Icon2011 => Properties.Resources.Icon2011,
                 BootstrapperIcon.IconEarly2015 => Properties.Resources.IconEarly2015,
@@ -61,7 +67,7 @@ namespace Bloxstrap.Extensions
                 BootstrapperIcon.Icon2017 => Properties.Resources.Icon2017,
                 BootstrapperIcon.Icon2019 => Properties.Resources.Icon2019,
                 BootstrapperIcon.Icon2022 => Properties.Resources.Icon2022,
-                _ => Properties.Resources.IconBloxstrap
+                _ => KittyIcon()
             };
         }
     }

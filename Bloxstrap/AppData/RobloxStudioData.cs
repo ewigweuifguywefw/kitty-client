@@ -2,7 +2,7 @@
 {
     public class RobloxStudioData : CommonAppData, IAppData
     {
-        public string ProductName => "Roblox Studio";
+        public string ProductName => "kitty studio";
 
         public string BinaryType => "WindowsStudio64";
 
