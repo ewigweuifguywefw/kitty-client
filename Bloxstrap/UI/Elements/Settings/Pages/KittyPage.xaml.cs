@@ -35,6 +35,19 @@ namespace Bloxstrap.UI.Elements.Settings.Pages
             OpenToolsButton.Click += (_, _) => Kitty.KittyOverlay.Show("menu");
             Kitty.KittyAccounts.Changed += () => Dispatcher.BeginInvoke(RenderAccounts);
             RenderAccounts();
+            _ = ImportAppAccounts();
+        }
+
+        private async Task ImportAppAccounts()
+        {
+            try
+            {
+                var imported = await Kitty.KittyAccounts.ImportFromRobloxApp();
+                if (imported.Count > 0)
+                    AccountsStatus.Text = "imported " + string.Join(", ", imported.Select(n => "@" + n));
+                RenderAccounts();
+            }
+            catch { }
         }
 
         private void RenderAccounts()

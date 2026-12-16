@@ -291,6 +291,59 @@ namespace Bloxstrap.Kitty
             }
         }
 
+
+        public static async Task<List<string>> ImportFromRobloxApp()
+        {
+            var imported = new List<string>();
+            var cookies = new HashSet<string>();
+            try
+            {
+                string dat = Path.Combine(Paths.LocalAppData, "Roblox", "LocalStorage", "RobloxCookies.dat");
+                if (File.Exists(dat))
+                {
+                    byte[] plain = ProtectedData.Unprotect(File.ReadAllBytes(dat), null, DataProtectionScope.CurrentUser);
+                    string text = Encoding.UTF8.GetString(plain);
+                    foreach (Match m in Regex.Matches(text, @"_\|WARNING:[^|\s]+\|_[A-Za-z0-9._\-+/=]{100,}"))
+                        cookies.Add(m.Value);
+                    foreach (Match m in Regex.Matches(text, @"\.ROBLOSECURITY=([^;\s]+)"))
+                        if (m.Groups[1].Value.Length > 100) cookies.Add(m.Groups[1].Value);
+                }
+            }
+            catch { }
+            foreach (string folder in new[]
+            {
+                Path.Combine(Paths.LocalAppData, "Roblox", "UniversalApp", "WebView2"),
+                Path.Combine(Paths.LocalAppData, "Roblox", "RobloxStudio", "WebView2")
+            })
+            {
+                if (!Directory.Exists(folder)) continue;
+                try
+                {
+                    var env = await CoreWebView2Environment.CreateAsync(null, folder);
+                    var web = new WebView2();
+                    var host = new Window { Width = 1, Height = 1, Left = -10000, Top = -10000, ShowInTaskbar = false, Content = web };
+                    host.Show();
+                    await web.EnsureCoreWebView2Async(env);
+                    var jar = await web.CoreWebView2.CookieManager.GetCookiesAsync("https://www.roblox.com");
+                    foreach (var c in jar)
+                        if (c.Name == ".ROBLOSECURITY" && c.Value.Length > 100)
+                            cookies.Add(c.Value);
+                    host.Close();
+                    web.Dispose();
+                }
+                catch { }
+            }
+            foreach (string cookie in cookies)
+            {
+                var account = await Validate(cookie);
+                if (account == null) continue;
+                Upsert(account);
+                if (!imported.Contains(account.Name))
+                    imported.Add(account.Name);
+            }
+            return imported;
+        }
+
         public static async Task<KittyAccount?> LoginWithBrowser(Window owner)
         {
             var tcs = new TaskCompletionSource<KittyAccount?>();
