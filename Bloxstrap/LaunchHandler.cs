@@ -205,6 +205,7 @@ namespace Bloxstrap
         {
             const string LOG_IDENT = "LaunchHandler::LaunchSettings";
 
+            try { Kitty.KittyLoading.Close(); } catch { }
             using var interlock = new InterProcessLock("Settings", TimeSpan.FromSeconds(3));
 
             if (interlock.IsAcquired)
@@ -236,6 +237,7 @@ namespace Bloxstrap
 
         public static void LaunchMenu()
         {
+            try { Kitty.KittyLoading.Close(); } catch { }
             var dialog = new LaunchMenuDialog();
             dialog.ShowDialog();
 

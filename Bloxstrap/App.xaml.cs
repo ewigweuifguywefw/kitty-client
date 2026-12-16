@@ -21,7 +21,7 @@ namespace Bloxstrap
 #endif
         public const string ProjectOwner = "bless";
         public const string ProjectRepository = "ewigweuifguywefw/kitty-client";
-        public const long KittyBuildStamp = 2026121649;
+        public const long KittyBuildStamp = 2026121650;
 
         public const string RobloxPlayerAppName = "RobloxPlayerBeta";
         public const string RobloxStudioAppName = "RobloxStudioBeta";
@@ -254,18 +254,25 @@ namespace Bloxstrap
                 } catch { }
             };
             bool quietLaunch = e.Args.Any(a => a.Contains("quiet") || a.Contains("watcher") || a.Contains("background") || a.Contains("upgrade") || a.Contains("uninstall"));
+            try {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kitty");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "startup.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} stamp={KittyBuildStamp} pid={Environment.ProcessId} args={string.Join(' ', e.Args)} path={Environment.ProcessPath}\n");
+            } catch { }
+            base.OnStartup(e);
+            Locale.Initialize();
             if (!quietLaunch)
                 try { Kitty.KittyLoading.Show(); } catch { }
-            Locale.Initialize();
-            try { Kitty.KittyOverlay.SetEnabled(true); } catch { }
-            Task.Run(() =>
+            // hooks only from interactive launches, never watcher/upgrade/background
+            if (!quietLaunch)
             {
-                try { Kitty.KittyTitle.Start(); } catch { }
-                try { Kitty.KittyOptimization.StartProcessWatcher(); } catch { }
-                try { Kitty.KittyAccounts.StartZenListener(); } catch { }
-            });
-
-            base.OnStartup(e);
+                try { Kitty.KittyOverlay.SetEnabled(true); } catch { }
+                Task.Run(() =>
+                {
+                    try { Kitty.KittyTitle.Start(); } catch { }
+                    try { Kitty.KittyOptimization.StartProcessWatcher(); } catch { }
+                });
+            }
 
             Logger.WriteLine(LOG_IDENT, $"Starting {ProjectName} v{Version}");
 
@@ -371,6 +378,7 @@ namespace Bloxstrap
             if (installLocation is null)
             {
                 Logger.Initialize(true);
+                try { Kitty.KittyLoading.Close(); } catch { }
                 Logger.WriteLine(LOG_IDENT, "Not installed, launching the installer");
                 AssertWindowsOSVersion(); // prevent new installs from unsupported operating systems
                 LaunchHandler.LaunchInstaller();
@@ -417,7 +425,10 @@ namespace Bloxstrap
                 Locale.Set(Settings.Prop.Locale);
 
                 if (!LaunchSettings.BypassUpdateCheck)
-                    Installer.HandleUpgrade();
+                {
+                    try { Kitty.KittyLoading.Close(); } catch { }
+                    try { Installer.HandleUpgrade(); } catch (Exception ex) { Logger.WriteException(LOG_IDENT, ex); }
+                }
 
                 LaunchHandler.ProcessLaunchArgs();
             }

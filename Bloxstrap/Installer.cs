@@ -377,30 +377,9 @@ namespace Bloxstrap
             if (MD5Hash.FromFile(Paths.Process) == MD5Hash.FromFile(Paths.Application))
                 return;
 
-            if (currentVer is not null && existingVer is not null && Utilities.CompareVersions(currentVer, existingVer) == VersionComparison.LessThan)
-            {
-                var result = Frontend.ShowMessageBox(
-                    Strings.InstallChecker_VersionLessThanInstalled,
-                    MessageBoxImage.Question,
-                    MessageBoxButton.YesNo
-                );
 
-                if (result != MessageBoxResult.Yes)
-                    return;
-            }
-
-            // silently upgrade version if the command line flag is set or if we're launching from an auto update
-            if (!isAutoUpgrade)
-            {
-                var result = Frontend.ShowMessageBox(
-                    Strings.InstallChecker_VersionDifferentThanInstalled,
-                    MessageBoxImage.Question,
-                    MessageBoxButton.YesNo
-                );
-
-                if (result != MessageBoxResult.Yes)
-                    return;
-            }
+            // kitty stamp builds share one product version, upgrade silently
+            isAutoUpgrade = true;
 
             App.Logger.WriteLine(LOG_IDENT, "Doing upgrade");
 
@@ -423,6 +402,18 @@ namespace Bloxstrap
                 {
                     File.Copy(Paths.Process, Paths.Application, true);
                     break;
+                }
+                catch (IOException) when (i == 1)
+                {
+                    try
+                    {
+                        string old = Paths.Application + ".old";
+                        try { File.Delete(old); } catch { }
+                        File.Move(Paths.Application, old);
+                        File.Copy(Paths.Process, Paths.Application, true);
+                        break;
+                    }
+                    catch (Exception ex2) { App.Logger.WriteException(LOG_IDENT, ex2); }
                 }
                 catch (Exception ex)
                 {

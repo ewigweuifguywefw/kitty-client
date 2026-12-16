@@ -57,6 +57,11 @@ namespace Bloxstrap.Kitty
             bool releaseNewer = releaseInfo?.Assets?.Count > 0 && !string.IsNullOrEmpty(releaseInfo.TagName) &&
                 Utilities.CompareVersions(App.Version ?? "0.0.0", releaseInfo.TagName) == VersionComparison.LessThan;
             bool nightlyNewer = remoteStamp > App.KittyBuildStamp;
+            if (nightlyNewer && (App.LaunchSettings?.UpgradeFlag.Active ?? false))
+            {
+                Log("already upgrade process, not looping");
+                return false;
+            }
             Log($"remoteStamp={remoteStamp} local={App.KittyBuildStamp} nightlyNewer={nightlyNewer} releaseNewer={releaseNewer}");
             if (nightlyNewer)
             {
@@ -189,7 +194,12 @@ namespace Bloxstrap.Kitty
                 var started = Process.Start(startInfo);
                 if (started == null)
                     throw new InvalidOperationException("update did not start");
-
+                await Task.Delay(2500);
+                if (started.HasExited)
+                {
+                    Log($"update process exited code={started.ExitCode}");
+                    return false;
+                }
                 return true;
             }
             catch (Exception ex)
