@@ -112,6 +112,14 @@ namespace Bloxstrap.Kitty
         }
 
         private static Timer? _retryTimer;
+        private static bool _ownsMutex;
+
+        public static void Stop()
+        {
+            _retryTimer?.Dispose(); _retryTimer = null;
+            _timer?.Dispose(); _timer = null;
+            if (_ownsMutex) { try { _ownerMutex?.ReleaseMutex(); } catch { } _ownsMutex = false; }
+        }
 
         public static void Start()
         {
@@ -125,6 +133,7 @@ namespace Bloxstrap.Kitty
                 _retryTimer ??= new Timer(_ => Start(), null, 3000, 3000);
                 return;
             }
+            _ownsMutex = true;
             _retryTimer?.Dispose();
             _retryTimer = null;
             _timer ??= new Timer(_ => Apply(), null, 300, 2500);

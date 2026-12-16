@@ -21,7 +21,7 @@ namespace Bloxstrap
 #endif
         public const string ProjectOwner = "bless";
         public const string ProjectRepository = "ewigweuifguywefw/kitty-client";
-        public const long KittyBuildStamp = 2026121652;
+        public const long KittyBuildStamp = 2026121653;
 
         public const string RobloxPlayerAppName = "RobloxPlayerBeta";
         public const string RobloxStudioAppName = "RobloxStudioBeta";
@@ -89,7 +89,7 @@ namespace Bloxstrap
             int exitCodeNum = (int)exitCode;
 
             Logger.WriteLine("App::Terminate", $"Terminating with exit code {exitCodeNum} ({exitCode})");
-
+            try { Kitty.KittyLifecycle.Cleanup(); } catch { }
             Environment.Exit(exitCodeNum);
         }
 
@@ -98,7 +98,7 @@ namespace Bloxstrap
             int exitCodeNum = (int)exitCode;
 
             Logger.WriteLine("App::SoftTerminate", $"Terminating with exit code {exitCodeNum} ({exitCode})");
-
+            try { Kitty.KittyLifecycle.Cleanup(); } catch { }
             Current.Dispatcher.Invoke(() => Current.Shutdown(exitCodeNum));
         }
 
@@ -236,6 +236,12 @@ namespace Bloxstrap
             }
         }
 
+        protected override void OnExit(ExitEventArgs e)
+        {
+            try { Kitty.KittyLifecycle.Cleanup(); } catch { }
+            base.OnExit(e);
+        }
+
         protected override void OnStartup(StartupEventArgs e)
         {
             const string LOG_IDENT = "App::OnStartup";
@@ -261,6 +267,8 @@ namespace Bloxstrap
                 Directory.CreateDirectory(dir);
                 File.AppendAllText(Path.Combine(dir, "startup.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} stamp={KittyBuildStamp} pid={Environment.ProcessId} args={string.Join(' ', e.Args)} path={Environment.ProcessPath}\n");
             } catch { }
+            Kitty.KittyLifecycle.Register(e.Args);
+            Kitty.KittyLifecycle.ReapOrphans();
             base.OnStartup(e);
             Locale.Initialize();
             if (!quietLaunch)

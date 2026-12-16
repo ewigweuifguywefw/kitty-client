@@ -20,6 +20,8 @@ namespace Bloxstrap
                 case NextAction.LaunchSettings:
                     App.Logger.WriteLine(LOG_IDENT, "Opening settings");
                     LaunchSettings();
+                    if (!App.LaunchSettings.TestModeFlag.Active)
+                        App.Terminate();
                     break;
 
                 case NextAction.LaunchRoblox:
@@ -233,6 +235,8 @@ namespace Bloxstrap
                 var window = new UI.Elements.Settings.MainWindow(false);
                 window.ShowDialog();
             }
+            if (!App.LaunchSettings.TestModeFlag.Active)
+                App.Terminate();
         }
 
         public static void LaunchMenu()
@@ -367,10 +371,17 @@ namespace Bloxstrap
             {
                 App.Logger.WriteLine(LOG_IDENT, "Started event waiter");
                 using (EventWaitHandle handle = new EventWaitHandle(false, EventResetMode.AutoReset, "Bloxstrap-BackgroundUpdaterKillEvent"))
-                    handle.WaitOne();
-
-                App.Logger.WriteLine(LOG_IDENT, "Received close event, killing it all!");
-                App.Bootstrapper.Cancel();
+                {
+                    while (!cts.IsCancellationRequested)
+                    {
+                        if (handle.WaitOne(1000))
+                        {
+                            App.Logger.WriteLine(LOG_IDENT, "Received close event, killing it all!");
+                            App.Bootstrapper.Cancel();
+                            break;
+                        }
+                    }
+                }
             }, cts.Token);
 
             Task.Run(App.Bootstrapper.Run).ContinueWith(t =>

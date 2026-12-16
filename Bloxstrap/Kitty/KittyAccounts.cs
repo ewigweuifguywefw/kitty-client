@@ -419,6 +419,13 @@ namespace Bloxstrap.Kitty
             return await tcs.Task;
         }
 
+        public static void StopZenListener()
+        {
+            try { _listener?.Stop(); } catch { }
+            try { _listener?.Close(); } catch { }
+            _listener = null;
+        }
+
         public static void StartZenListener()
         {
             if (_listener != null)

@@ -247,6 +247,17 @@ namespace Bloxstrap.Kitty
         private static bool _watcherStarted;
         private static Mutex? _ownerMutex;
         private static Timer? _retryTimer;
+        private static bool _ownsMutex;
+        private static CancellationTokenSource? _watcherCts;
+
+        public static void StopProcessWatcher()
+        {
+            _retryTimer?.Dispose(); _retryTimer = null;
+            try { _watcherCts?.Cancel(); } catch { }
+            _watcherCts = null;
+            _watcherStarted = false;
+            if (_ownsMutex) { try { _ownerMutex?.ReleaseMutex(); } catch { } _ownsMutex = false; }
+        }
 
         public static void StartProcessWatcher()
         {
@@ -261,13 +272,16 @@ namespace Bloxstrap.Kitty
                 _retryTimer ??= new Timer(_ => StartProcessWatcher(), null, 3000, 3000);
                 return;
             }
+            _ownsMutex = true;
             _retryTimer?.Dispose();
             _retryTimer = null;
             _watcherStarted = true;
+            _watcherCts = new CancellationTokenSource();
+            var token = _watcherCts.Token;
             _ = Task.Run(async () =>
             {
                 var seen = new HashSet<int>();
-                while (true)
+                while (!token.IsCancellationRequested)
                 {
                     try
                     {
@@ -298,7 +312,7 @@ namespace Bloxstrap.Kitty
                         });
                     }
                     catch { }
-                    await Task.Delay(5000);
+                    try { await Task.Delay(5000, token); } catch { break; }
                 }
             });
         }

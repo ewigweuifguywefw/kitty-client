@@ -108,8 +108,17 @@ namespace Bloxstrap
 
             ActivityWatcher?.Start();
 
-            while (Utilities.GetProcessesSafe().Any(x => x.Id == _watcherData.ProcessId))
-                await Task.Delay(1000);
+            int missingChecks = 0;
+            while (missingChecks < 3)
+            {
+                bool trackedAlive = Utilities.GetProcessesSafe().Any(x => x.Id == _watcherData.ProcessId);
+                if (trackedAlive || Kitty.KittyLifecycle.RobloxRunning())
+                    missingChecks = 0;
+                else
+                    missingChecks++;
+                if (missingChecks < 3)
+                    await Task.Delay(1000);
+            }
 
             if (_watcherData.AutoclosePids is not null)
             {
@@ -127,6 +136,9 @@ namespace Bloxstrap
 
             _notifyIcon?.Dispose();
             RichPresence?.Dispose();
+            ActivityWatcher?.Dispose();
+            try { Kitty.KittyLifecycle.Cleanup(); } catch { }
+            try { _lock.Dispose(); } catch { }
 
             GC.SuppressFinalize(this);
         }

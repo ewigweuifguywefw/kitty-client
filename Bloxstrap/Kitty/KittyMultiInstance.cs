@@ -9,15 +9,16 @@ namespace Bloxstrap.Kitty
             App.Settings.Prop.MultiInstance = on;
             try { App.Settings.Save(); } catch { }
             if (on) Start();
-            else
+            else Stop();
+        }
+        public static void Stop()
+        {
+            try
             {
-                try
-                {
-                    using var stop = new EventWaitHandle(false, EventResetMode.ManualReset, "kitty_multi_instance_stop");
-                    stop.Set();
-                }
-                catch { }
+                using var stop = new EventWaitHandle(false, EventResetMode.ManualReset, "kitty_multi_instance_stop");
+                stop.Set();
             }
+            catch { }
         }
         public static void Start()
         {
@@ -45,18 +46,49 @@ namespace Bloxstrap.Kitty
         }
         public static void Hold()
         {
-            using var holder = new Mutex(true, "kitty_multi_instance_holder", out bool created);
-            if (!created)
-                return;
-            using var mutex = new Mutex(false, "ROBLOX_singletonMutex");
-            using var stop = new EventWaitHandle(false, EventResetMode.ManualReset, "kitty_multi_instance_stop");
-            int hit;
-            try { hit = WaitHandle.WaitAny(new WaitHandle[] { mutex, stop }); }
-            catch (AbandonedMutexException) { hit = 0; }
-            if (hit == 0)
+            KittyLifecycle.Register(new[] { "--kitty-hold" });
+            try
             {
-                stop.WaitOne();
-                try { mutex.ReleaseMutex(); } catch { }
+                using var holder = new Mutex(true, "kitty_multi_instance_holder", out bool created);
+                if (!created)
+                    return;
+                using var mutex = new Mutex(false, "ROBLOX_singletonMutex");
+                using var stop = new EventWaitHandle(false, EventResetMode.ManualReset, "kitty_multi_instance_stop");
+                bool owned = false;
+                DateTime? idleSince = null;
+                while (true)
+                {
+                    if (stop.WaitOne(0))
+                        break;
+                    if (!owned)
+                    {
+                        try { owned = mutex.WaitOne(500); }
+                        catch (AbandonedMutexException) { owned = true; }
+                        if (!owned)
+                            continue;
+                    }
+                    bool needed = KittyLifecycle.RobloxRunning() || KittyLifecycle.OtherKittyRunning();
+                    if (needed)
+                    {
+                        idleSince = null;
+                    }
+                    else
+                    {
+                        idleSince ??= DateTime.UtcNow;
+                        if ((DateTime.UtcNow - idleSince.Value).TotalSeconds >= 10)
+                            break;
+                    }
+                    if (stop.WaitOne(2000))
+                        break;
+                }
+                if (owned)
+                {
+                    try { mutex.ReleaseMutex(); } catch { }
+                }
+            }
+            finally
+            {
+                KittyLifecycle.Unregister();
             }
         }
     }
