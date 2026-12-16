@@ -131,6 +131,11 @@ namespace Bloxstrap.Kitty
 
         public static void Show(string mode)
         {
+            try { ShowInner(mode); } catch { }
+        }
+
+        private static void ShowInner(string mode)
+        {
             if (_window != null && _window.Mode != mode)
             {
                 _window.Close();

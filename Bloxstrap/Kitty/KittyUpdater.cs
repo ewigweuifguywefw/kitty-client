@@ -12,6 +12,13 @@ namespace Bloxstrap.Kitty
             const string LOG_IDENT = "KittyUpdater::CheckForUpdates";
             if (_checked) return false;
             _checked = true;
+            try { return await CheckForUpdatesInner(onUpdateFound, launchMode); }
+            catch (Exception ex) { try { App.Logger.WriteException(LOG_IDENT, ex); } catch { } return false; }
+        }
+
+        private static async Task<bool> CheckForUpdatesInner(Action? onUpdateFound, LaunchMode launchMode)
+        {
+            const string LOG_IDENT = "KittyUpdater::CheckForUpdates";
         
             // don't update if there's another instance running (likely running in the background)
             // i don't like this, but there isn't much better way of doing it /shrug
@@ -33,19 +40,22 @@ namespace Bloxstrap.Kitty
             }
             catch (Exception ex) { App.Logger.WriteException(LOG_IDENT, ex); }
 
-            bool releaseNewer = releaseInfo?.Assets?.Count > 0 &&
-                Utilities.CompareVersions(App.Version, releaseInfo.TagName) == VersionComparison.LessThan;
+            bool releaseNewer = releaseInfo?.Assets?.Count > 0 && !string.IsNullOrEmpty(releaseInfo.TagName) &&
+                Utilities.CompareVersions(App.Version ?? "0.0.0", releaseInfo.TagName) == VersionComparison.LessThan;
             bool nightlyNewer = remoteStamp > App.KittyBuildStamp;
             if (nightlyNewer)
             {
                 try
                 {
                     string commitJson = await App.HttpClient.GetStringAsync($"https://api.github.com/repos/{App.ProjectRepository}/commits/main");
-                    int shaStart = commitJson.IndexOf("\"sha\": \"") + 8;
-                    string mainSha = commitJson.Substring(shaStart, 40);
+                    int shaIndex = commitJson.IndexOf("\"sha\": \"");
+                    if (shaIndex < 0 || commitJson.Length < shaIndex + 48) { nightlyNewer = false; }
+                    else {
+                    string mainSha = commitJson.Substring(shaIndex + 8, 40);
                     string runs = await App.HttpClient.GetStringAsync($"https://api.github.com/repos/{App.ProjectRepository}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1");
                     if (!runs.Contains(mainSha))
                         nightlyNewer = false;
+                    }
                 }
                 catch (Exception ex) { App.Logger.WriteException(LOG_IDENT, ex); nightlyNewer = false; }
             }
@@ -84,7 +94,8 @@ namespace Bloxstrap.Kitty
                     App.Logger.WriteLine(LOG_IDENT, $"Downloading {version}...");
                     if (releaseNewer && !nightlyNewer)
                     {
-                        var asset = releaseInfo!.Assets!.FirstOrDefault(a => a.Name.EndsWith(".exe")) ?? releaseInfo.Assets![0];
+                        var asset = releaseInfo!.Assets!.FirstOrDefault(a => a?.Name?.EndsWith(".exe") == true) ?? releaseInfo.Assets![0];
+                        if (asset == null || string.IsNullOrEmpty(asset.BrowserDownloadUrl)) return false;
                         var response = await App.HttpClient.GetAsync(asset.BrowserDownloadUrl);
                         response.EnsureSuccessStatusCode();
                         await using var fileStream = new FileStream(downloadLocation, FileMode.Create, FileAccess.Write);
@@ -115,7 +126,7 @@ namespace Bloxstrap.Kitty
 
                 startInfo.ArgumentList.Add("-upgrade");
 
-                foreach (string arg in App.LaunchSettings.Args)
+                foreach (string arg in App.LaunchSettings?.Args ?? Array.Empty<string>())
                     startInfo.ArgumentList.Add(arg);
 
                 if (launchMode == LaunchMode.Player && !startInfo.ArgumentList.Contains("-player"))

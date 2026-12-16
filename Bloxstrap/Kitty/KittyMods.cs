@@ -47,8 +47,9 @@ namespace Bloxstrap.Kitty
             return fallback;
         }
 
-        public static void Generate(string versionDirectory, string modificationsDirectory)
+        public static void Generate(string? versionDirectory, string? modificationsDirectory)
         {
+            if (string.IsNullOrEmpty(versionDirectory) || string.IsNullOrEmpty(modificationsDirectory)) return;
             var theme = Load();
             if (!On(theme, "enabled", true))
                 return;
