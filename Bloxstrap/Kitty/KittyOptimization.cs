@@ -246,6 +246,7 @@ namespace Bloxstrap.Kitty
 
         private static bool _watcherStarted;
         private static Mutex? _ownerMutex;
+        private static Timer? _retryTimer;
 
         public static void StartProcessWatcher()
         {
@@ -255,7 +256,13 @@ namespace Bloxstrap.Kitty
             bool owner;
             try { owner = _ownerMutex.WaitOne(0); }
             catch (AbandonedMutexException) { owner = true; }
-            if (!owner) return;
+            if (!owner)
+            {
+                _retryTimer ??= new Timer(_ => StartProcessWatcher(), null, 3000, 3000);
+                return;
+            }
+            _retryTimer?.Dispose();
+            _retryTimer = null;
             _watcherStarted = true;
             _ = Task.Run(async () =>
             {

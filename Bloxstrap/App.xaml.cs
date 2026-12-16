@@ -21,7 +21,7 @@ namespace Bloxstrap
 #endif
         public const string ProjectOwner = "bless";
         public const string ProjectRepository = "ewigweuifguywefw/kitty-client";
-        public const long KittyBuildStamp = 2026121650;
+        public const long KittyBuildStamp = 2026121651;
 
         public const string RobloxPlayerAppName = "RobloxPlayerBeta";
         public const string RobloxStudioAppName = "RobloxStudioBeta";
@@ -253,7 +253,9 @@ namespace Bloxstrap
                     File.AppendAllText(Path.Combine(dir, "crash.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {args.ExceptionObject}\n");
                 } catch { }
             };
-            bool quietLaunch = e.Args.Any(a => a.Contains("quiet") || a.Contains("watcher") || a.Contains("background") || a.Contains("upgrade") || a.Contains("uninstall"));
+            bool watcherLaunch = e.Args.Any(a => a.Contains("watcher"));
+            bool backgroundLaunch = e.Args.Any(a => a.Contains("background") || a.Contains("upgrade") || a.Contains("uninstall"));
+            bool quietLaunch = backgroundLaunch || watcherLaunch || e.Args.Any(a => a.Contains("quiet"));
             try {
                 string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kitty");
                 Directory.CreateDirectory(dir);
@@ -263,8 +265,9 @@ namespace Bloxstrap
             Locale.Initialize();
             if (!quietLaunch)
                 try { Kitty.KittyLoading.Show(); } catch { }
-            // hooks only from interactive launches, never watcher/upgrade/background
-            if (!quietLaunch)
+            // watcher is the process alive in game, it must own the hook;
+            // menu/bootstrapper processes die after launch, retry hands over
+            if (!backgroundLaunch)
             {
                 try { Kitty.KittyOverlay.SetEnabled(true); } catch { }
                 Task.Run(() =>

@@ -96,13 +96,22 @@ namespace Bloxstrap.Kitty
             catch { }
         }
 
+        private static Timer? _retryTimer;
+
         public static void Start()
         {
+            if (_timer != null) return;
             _ownerMutex ??= new Mutex(false, "kitty-title-owner");
             bool owner;
             try { owner = _ownerMutex.WaitOne(0); }
             catch (AbandonedMutexException) { owner = true; }
-            if (!owner) return;
+            if (!owner)
+            {
+                _retryTimer ??= new Timer(_ => Start(), null, 3000, 3000);
+                return;
+            }
+            _retryTimer?.Dispose();
+            _retryTimer = null;
             _timer ??= new Timer(_ => Apply(), null, 300, 2500);
         }
 

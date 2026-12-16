@@ -46,29 +46,82 @@ namespace Bloxstrap.Kitty
         private static KittyOverlayWindow? _window;
         private static bool _desiredOpen;
         private static Timer? _focusTimer;
+        private static Timer? _retryTimer;
         private static Mutex? _ownerMutex;
+        private static bool _ownsMutex;
+        private static bool _wantEnabled;
 
         public static bool Enabled { get; private set; }
 
         public static void SetEnabled(bool enabled)
         {
-            if (enabled && _hook == IntPtr.Zero)
+            _wantEnabled = enabled;
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
             {
-                _ownerMutex ??= new Mutex(false, "kitty-overlay-owner");
-                bool owner;
-                try { owner = _ownerMutex.WaitOne(0); }
-                catch (AbandonedMutexException) { owner = true; }
-                if (!owner) { Enabled = false; return; }
-                _proc = HookCallback;
-                _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
-                Enabled = _hook != IntPtr.Zero;
+                dispatcher.BeginInvoke(() => SetEnabled(enabled));
+                return;
             }
-            else if (!enabled && _hook != IntPtr.Zero)
+            if (enabled)
             {
-                UnhookWindowsHookEx(_hook);
-                _hook = IntPtr.Zero;
+                TryInstall();
+                if (_hook == IntPtr.Zero)
+                    _retryTimer ??= new Timer(_ =>
+                    {
+                        var d = Application.Current?.Dispatcher;
+                        if (d == null) return;
+                        d.BeginInvoke(() =>
+                        {
+                            if (!_wantEnabled || _hook != IntPtr.Zero)
+                            {
+                                _retryTimer?.Dispose();
+                                _retryTimer = null;
+                                return;
+                            }
+                            TryInstall();
+                            if (_hook != IntPtr.Zero)
+                            {
+                                _retryTimer?.Dispose();
+                                _retryTimer = null;
+                            }
+                        });
+                    }, null, 2000, 2000);
+            }
+            else
+            {
+                _retryTimer?.Dispose();
+                _retryTimer = null;
+                if (_hook != IntPtr.Zero)
+                {
+                    UnhookWindowsHookEx(_hook);
+                    _hook = IntPtr.Zero;
+                }
+                if (_ownsMutex)
+                {
+                    try { _ownerMutex?.ReleaseMutex(); } catch { }
+                    _ownsMutex = false;
+                }
                 Enabled = false;
                 Hide();
+            }
+        }
+
+        private static void TryInstall()
+        {
+            if (_hook != IntPtr.Zero) { Enabled = true; return; }
+            _ownerMutex ??= new Mutex(false, "kitty-overlay-owner");
+            bool owner;
+            try { owner = _ownerMutex.WaitOne(0); }
+            catch (AbandonedMutexException) { owner = true; }
+            if (!owner) { Enabled = false; return; }
+            _ownsMutex = true;
+            _proc = HookCallback;
+            _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
+            Enabled = _hook != IntPtr.Zero;
+            if (!Enabled)
+            {
+                try { _ownerMutex.ReleaseMutex(); } catch { }
+                _ownsMutex = false;
             }
         }
 
@@ -116,11 +169,21 @@ namespace Bloxstrap.Kitty
                 IntPtr hWnd = GetForegroundWindow();
                 if (hWnd == IntPtr.Zero) return null;
                 GetWindowThreadProcessId(hWnd, out uint pid);
+                if ((int)pid == Environment.ProcessId)
+                    return _window?.Mode ?? "menu";
                 using var process = Process.GetProcessById((int)pid);
                 string name = process.ProcessName;
                 if (name.StartsWith("kitty", StringComparison.OrdinalIgnoreCase))
                     return _window?.Mode ?? "menu";
+                if (name.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
+                {
+                    var frameTitle = new System.Text.StringBuilder(256);
+                    GetWindowText(hWnd, frameTitle, frameTitle.Capacity);
+                    string t = frameTitle.ToString();
+                    return t == "Roblox" || t == "kitty" ? "menu" : null;
+                }
                 if (!name.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)
+                    && !name.Equals("RobloxPlayer", StringComparison.OrdinalIgnoreCase)
                     && !name.Equals("RobloxStudioBeta", StringComparison.OrdinalIgnoreCase)
                     && !name.Equals("Roblox", StringComparison.OrdinalIgnoreCase)
                     && !name.Equals("RobloxApp", StringComparison.OrdinalIgnoreCase))

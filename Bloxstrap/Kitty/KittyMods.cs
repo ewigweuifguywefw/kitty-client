@@ -99,16 +99,43 @@ namespace Bloxstrap.Kitty
             using (var graphics = Graphics.FromImage(bitmap))
             {
                 graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                var points = new[]
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                bool drew = false;
+                try
                 {
-                    new PointF(14, 6), new PointF(14, 48), new PointF(26, 37),
-                    new PointF(34, 54), new PointF(42, 50), new PointF(34, 34),
-                    new PointF(50, 34)
-                };
-                using var fill = new SolidBrush(Color.FromArgb(0xff, 0x8f, 0xab));
-                using var outline = new Pen(Color.FromArgb(0x0d, 0x0d, 0x10), 3);
-                graphics.FillPolygon(fill, points);
-                graphics.DrawPolygon(outline, points);
+                    var info = System.Windows.Application.GetResourceStream(
+                        new Uri("pack://application:,,,/Resources/KittyLogo.png"));
+                    if (info != null)
+                    {
+                        using var logo = new Bitmap(info.Stream);
+                        using var cat = new Bitmap(logo.Width, logo.Height, PixelFormat.Format32bppArgb);
+                        for (int y = 0; y < logo.Height; y++)
+                        for (int x = 0; x < logo.Width; x++)
+                        {
+                            Color p = logo.GetPixel(x, y);
+                            int max = Math.Max(p.R, Math.Max(p.G, p.B));
+                            cat.SetPixel(x, y, p.A == 0 || max < 90
+                                ? Color.Transparent
+                                : Color.FromArgb(p.A, p.R, p.G, p.B));
+                        }
+                        graphics.DrawImage(cat, new Rectangle(2, 2, 56, 56));
+                        drew = true;
+                    }
+                }
+                catch { }
+                if (!drew)
+                {
+                    var points = new[]
+                    {
+                        new PointF(14, 6), new PointF(14, 48), new PointF(26, 37),
+                        new PointF(34, 54), new PointF(42, 50), new PointF(34, 34),
+                        new PointF(50, 34)
+                    };
+                    using var fill = new SolidBrush(Color.FromArgb(0xff, 0x8f, 0xab));
+                    using var outline = new Pen(Color.FromArgb(0x0d, 0x0d, 0x10), 3);
+                    graphics.FillPolygon(fill, points);
+                    graphics.DrawPolygon(outline, points);
+                }
             }
 
             bitmap.Save(Path.Combine(dir, "ArrowCursor.png"), ImageFormat.Png);
