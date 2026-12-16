@@ -16,6 +16,12 @@ namespace Bloxstrap.Kitty
         private static extern bool EnumWindows(EnumProc proc, IntPtr lParam);
         [DllImport("user32.dll")]
         private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll", EntryPoint = "SetClassLongPtrW")]
+        private static extern IntPtr SetClassLongPtr(IntPtr hWnd, int index, IntPtr value);
+
+        private static IntPtr _icon;
 
         private static Timer? _timer;
 
@@ -42,6 +48,18 @@ namespace Bloxstrap.Kitty
                         GetWindowText(hWnd, sb, sb.Capacity);
                         if (sb.ToString() != "kitty")
                             SetWindowText(hWnd, "kitty");
+                        if (_icon == IntPtr.Zero)
+                        {
+                            try { _icon = System.Drawing.Icon.ExtractAssociatedIcon(Paths.Process)?.Handle ?? IntPtr.Zero; }
+                            catch { }
+                        }
+                        if (_icon != IntPtr.Zero)
+                        {
+                            SendMessage(hWnd, 0x0080, IntPtr.Zero, _icon);
+                            SendMessage(hWnd, 0x0080, new IntPtr(1), _icon);
+                            SetClassLongPtr(hWnd, -14, _icon);
+                            SetClassLongPtr(hWnd, -34, _icon);
+                        }
                     }
                     return true;
                 }, IntPtr.Zero);

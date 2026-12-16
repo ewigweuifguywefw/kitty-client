@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using Bloxstrap.Resources;
 
 namespace Bloxstrap.Utility
@@ -10,9 +10,6 @@ namespace Bloxstrap.Utility
         public static void Create(string exePath, string exeArgs, string lnkPath)
         {
             const string LOG_IDENT = "Shortcut::Create";
-
-            if (File.Exists(lnkPath))
-                return;
 
             try
             {
