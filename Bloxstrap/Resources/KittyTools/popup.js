@@ -384,11 +384,9 @@ function paintCustomize() {
   $("cBg").value = theme.bg; $("cSurface").value = theme.surface; $("cAccent").value = theme.accent; $("cText").value = theme.text;
   document.querySelectorAll("#fontSeg button").forEach((b) => b.classList.toggle("on", b.dataset.font === theme.font));
   $("cRadius").value = theme.radius; $("cBgImage").value = theme.bgImage || ""; $("cDim").value = theme.dim;
-  $("tEnabled").checked = theme.enabled; $("tSidebar").checked = theme.hideSidebar; $("tFriends").checked = theme.hideFriends;
-  $("tRecs").checked = theme.hideRecommendations; $("tFooter").checked = theme.hideFooter; $("tCompact").checked = theme.compact;
-  $("tAvatarToggle").checked = theme.avatarToggle !== false;
+  $("tEnabled").checked = theme.enabled; $("tCompact").checked = theme.compact;
   $("tKittyLogo").checked = theme.kittyLogo !== false;
-  $("tChat").checked = !!theme.hideChat; $("tRobux").checked = !!theme.hideRobux; $("tStreamer").checked = !!theme.streamer;
+  $("tStreamer").checked = !!theme.streamer;
   $("cCss").value = theme.customCss || "";
 }
 async function saveTheme(note) {
@@ -407,7 +405,7 @@ document.addEventListener("click", (e) => {
 [["cRadius","radius"],["cDim","dim"]].forEach(([id,key]) => {
   document.addEventListener("input", (e) => { if (e.target.id === id) { theme[key] = Number(e.target.value); saveTheme(); } });
 });
-[["tEnabled","enabled"],["tSidebar","hideSidebar"],["tFriends","hideFriends"],["tRecs","hideRecommendations"],["tFooter","hideFooter"],["tCompact","compact"],["tAvatarToggle","avatarToggle"],["tKittyLogo","kittyLogo"],["tChat","hideChat"],["tRobux","hideRobux"],["tStreamer","streamer"]].forEach(([id,key]) => {
+[["tEnabled","enabled"],["tCompact","compact"],["tKittyLogo","kittyLogo"],["tStreamer","streamer"]].forEach(([id,key]) => {
   document.addEventListener("change", (e) => { if (e.target.id === id) { theme[key] = e.target.checked; saveTheme(); } });
 });
 document.addEventListener("input", (e) => {
