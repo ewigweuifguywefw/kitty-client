@@ -371,11 +371,49 @@ namespace Bloxstrap
                 || Paths.Process.StartsWith(Path.Combine(Paths.LocalAppData, "Temp"))
                 || Paths.Process.StartsWith(Paths.TempUpdates);
 
+            void CopyOver(string target)
+            {
+                if (string.IsNullOrEmpty(target) || target == Paths.Process || !File.Exists(target))
+                    return;
+                if (!Path.GetFileName(target).Equals("kitty.exe", StringComparison.OrdinalIgnoreCase))
+                    return;
+                try
+                {
+                    if (MD5Hash.FromFile(Paths.Process) == MD5Hash.FromFile(target))
+                        return;
+                } catch { }
+                for (int i = 1; i <= 10; i++)
+                {
+                    try { File.Copy(Paths.Process, target, true); App.Logger.WriteLine(LOG_IDENT, $"Updated {target}"); return; }
+                    catch (IOException) when (i == 1)
+                    {
+                        try
+                        {
+                            string old = target + ".old";
+                            try { File.Delete(old); } catch { }
+                            File.Move(target, old);
+                            File.Copy(Paths.Process, target, true);
+                            App.Logger.WriteLine(LOG_IDENT, $"Updated {target}");
+                            return;
+                        }
+                        catch (Exception ex2) { App.Logger.WriteException(LOG_IDENT, ex2); }
+                    }
+                    catch (Exception ex)
+                    {
+                        if (i == 10) { App.Logger.WriteException(LOG_IDENT, ex); return; }
+                        Thread.Sleep(500);
+                    }
+                }
+            }
+
             var existingVer = FileVersionInfo.GetVersionInfo(Paths.Application).ProductVersion;
             var currentVer = FileVersionInfo.GetVersionInfo(Paths.Process).ProductVersion;
 
             if (MD5Hash.FromFile(Paths.Process) == MD5Hash.FromFile(Paths.Application))
+            {
+                CopyOver(App.LaunchSettings.UpgradeFlag.Data ?? "");
                 return;
+            }
 
 
             // kitty stamp builds share one product version, upgrade silently
@@ -432,6 +470,7 @@ namespace Bloxstrap
                 }
             }
 
+            CopyOver(App.LaunchSettings.UpgradeFlag.Data ?? "");
             ipl.Dispose();
 
             using (var uninstallKey = Registry.CurrentUser.CreateSubKey(App.UninstallKey))

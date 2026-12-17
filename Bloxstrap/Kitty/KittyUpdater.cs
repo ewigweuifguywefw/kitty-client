@@ -154,7 +154,7 @@ namespace Bloxstrap.Kitty
                         }
                         if (downloadError != null) throw downloadError;
                         using var archive = System.IO.Compression.ZipFile.OpenRead(zipLocation);
-                        var entry = archive.Entries.FirstOrDefault(e => e.Name.Equals("kitty.exe", StringComparison.OrdinalIgnoreCase))
+                        var entry = archive.Entries.FirstOrDefault(e => e.FullName.Equals("kitty.exe", StringComparison.OrdinalIgnoreCase))
                             ?? throw new InvalidDataException("kitty.exe missing from update");
                         entry.ExtractToFile(downloadLocation, true);
                     }
@@ -178,6 +178,7 @@ namespace Bloxstrap.Kitty
                 };
 
                 startInfo.ArgumentList.Add("-upgrade");
+                startInfo.ArgumentList.Add(Paths.Process);
 
                 foreach (string arg in App.LaunchSettings?.Args ?? Array.Empty<string>())
                     startInfo.ArgumentList.Add(arg);
