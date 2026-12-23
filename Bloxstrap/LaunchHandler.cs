@@ -48,32 +48,6 @@ namespace Bloxstrap
             loadingTimer.Start();
             const string LOG_IDENT = "LaunchHandler::ProcessLaunchArgs";
 
-#if !DEBUG && !QA_BUILD
-            // bootstrapper launches check inside Bootstrapper.Run with its dialog;
-            // every other launch mode (menu, settings, quiet) checks here
-            bool bootstrapperLaunch = App.LaunchSettings.RobloxLaunchMode != LaunchMode.None
-                && !App.LaunchSettings.MenuFlag.Active;
-            if (!bootstrapperLaunch
-                && !App.LaunchSettings.UninstallFlag.Active
-                && !App.LaunchSettings.WatcherFlag.Active
-                && !App.LaunchSettings.BackgroundUpdaterFlag.Active
-                && !App.LaunchSettings.UpgradeFlag.Active
-                && App.Settings.Prop.CheckForUpdates)
-            {
-                try
-                {
-                    bool updated = Task.Run(() => KittyUpdater.CheckForUpdates(force: true)).GetAwaiter().GetResult();
-                    if (updated)
-                    {
-                        App.Logger.WriteLine(LOG_IDENT, "Update started, closing old version");
-                        App.Terminate();
-                        return;
-                    }
-                }
-                catch { }
-            }
-#endif
-
             // this order is specific
 
             if (App.LaunchSettings.UninstallFlag.Active)
@@ -324,24 +298,6 @@ namespace Bloxstrap
             // - watcher task: runs activity watcher + waiting for roblox to close, terminates when it has
 
             var watcher = new Watcher();
-
-            _ = Task.Run(async () =>
-            {
-                while (true)
-                {
-                    await Task.Delay(TimeSpan.FromMinutes(5));
-                    try
-                    {
-                        if (App.Settings.Prop.CheckForUpdates && await KittyUpdater.CheckForUpdates(force: true))
-                        {
-                            App.Logger.WriteLine(LOG_IDENT, "Watcher update started, closing old version");
-                            App.Terminate();
-                            return;
-                        }
-                    }
-                    catch { }
-                }
-            });
 
             Task.Run(watcher.Run).ContinueWith(t => 
             {

@@ -12,7 +12,6 @@ namespace Bloxstrap.Models.Persistable
         public Theme Theme { get; set; } = Theme.Dark;
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool DeveloperMode { get; set; } = false;
-        public bool CheckForUpdates { get; set; } = true;
         public bool ConfirmLaunches { get; set; } = false;
         public bool MultiInstance { get; set; } = false;
         public bool SpaceTabOverlay { get; set; } = true;

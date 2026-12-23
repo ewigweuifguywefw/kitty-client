@@ -1,16 +1,3 @@
-// To debug the automatic updater:
-// - Uncomment the definition below
-// - Publish the executable
-// - Launch the executable (click no when it asks you to upgrade)
-// - Launch Roblox (for testing web launches, run it from the command prompt)
-// - To re-test the same executable, delete it from the installation folder
-
-// #define DEBUG_UPDATER
-
-#if DEBUG_UPDATER
-#warning "Automatic updater debugging is enabled"
-#endif
-
 using System.ComponentModel;
 using System.Data;
 using System.IO.Compression;
@@ -193,16 +180,6 @@ namespace Bloxstrap
             if (connectionResult is not null)
                 HandleConnectionError(connectionResult);
             
-#if (!DEBUG || DEBUG_UPDATER) && !QA_BUILD
-            if (App.Settings.Prop.CheckForUpdates && !App.LaunchSettings.UpgradeFlag.Active)
-            {
-                bool updatePresent = await CheckForUpdates();
-                
-                if (updatePresent)
-                    return;
-            }
-#endif
-
             App.AssertWindowsOSVersion();
 
             // if we dont know our launch type, find out now!
@@ -762,18 +739,6 @@ namespace Bloxstrap
             App.SoftTerminate(ErrorCode.ERROR_CANCELLED);
         }
 #endregion
-
-        #region App Install
-        private async Task<bool> CheckForUpdates()
-        {
-            return await KittyUpdater.CheckForUpdates(force: true, onUpdateFound: () =>
-            {
-                if (Dialog is not null)
-                    Dialog.CancelEnabled = false;
-                SetStatus(Strings.Bootstrapper_Status_UpgradingBloxstrap);
-            }, launchMode: _launchMode);
-        }
-        #endregion
 
         #region Roblox Install
         private static bool TryDeleteRobloxInDirectory(string dir)
