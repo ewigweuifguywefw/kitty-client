@@ -244,6 +244,9 @@ namespace Bloxstrap
             var dialog = new LaunchMenuDialog();
             dialog.ShowDialog();
 
+            if (dialog.CloseAction == NextAction.Terminate)
+                try { Kitty.KittyLifecycle.CloseAll(); } catch { }
+
             ProcessNextAction(dialog.CloseAction);
         }
 

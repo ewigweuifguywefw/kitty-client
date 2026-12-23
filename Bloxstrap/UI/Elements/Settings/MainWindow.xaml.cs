@@ -103,7 +103,10 @@ namespace Bloxstrap.UI.Elements.Settings
             if (App.LaunchSettings.TestModeFlag.Active)
                 LaunchHandler.LaunchRoblox(LaunchMode.Player);
             else
+            {
+                try { Kitty.KittyLifecycle.CloseAll(); } catch { }
                 App.SoftTerminate();
+            }
         }
     }
 }

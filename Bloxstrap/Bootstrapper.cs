@@ -611,6 +611,8 @@ namespace Bloxstrap
             {
                 using var process = Process.Start(startInfo)!;
                 _appPid = process.Id;
+                if (!IsStudioLaunch)
+                    Kitty.KittyLifecycle.TrackGame(_appPid);
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {

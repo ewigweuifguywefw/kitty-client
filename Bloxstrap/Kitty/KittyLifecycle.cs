@@ -1,9 +1,28 @@
+using System.Runtime.InteropServices;
+
 namespace Bloxstrap.Kitty
 {
     public static class KittyLifecycle
     {
         private static string Dir => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kitty", "processes");
+        private static string GamesDir => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kitty", "games");
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
+
+        private sealed class GameEntry
+        {
+            public int Pid { get; set; }
+            public long StartedUtcTicks { get; set; }
+        }
+
+        private static readonly string[] GameNames = { "RobloxPlayerBeta", "RobloxPlayer", "RobloxApp", "Roblox", "RobloxCrashHandler" };
         private static string OwnFile => Path.Combine(Dir, Environment.ProcessId + ".json");
         private static bool _registered;
 
@@ -202,6 +221,144 @@ namespace Bloxstrap.Kitty
                 try { KittyMultiInstance.Stop(); } catch { }
             }
             Unregister();
+        }
+
+        public static void TrackGame(int pid)
+        {
+            try
+            {
+                Directory.CreateDirectory(GamesDir);
+                long started = 0;
+                try
+                {
+                    using var process = Process.GetProcessById(pid);
+                    started = process.StartTime.ToUniversalTime().Ticks;
+                }
+                catch { }
+                File.WriteAllText(Path.Combine(GamesDir, pid + ".json"),
+                    JsonSerializer.Serialize(new GameEntry { Pid = pid, StartedUtcTicks = started }));
+            }
+            catch { }
+        }
+
+        private static string? ImagePath(int pid)
+        {
+            IntPtr handle = OpenProcess(0x1000, false, pid);
+            if (handle == IntPtr.Zero) return null;
+            try
+            {
+                var sb = new StringBuilder(1024);
+                int size = sb.Capacity;
+                return QueryFullProcessImageName(handle, 0, sb, ref size) ? sb.ToString(0, size) : null;
+            }
+            finally { CloseHandle(handle); }
+        }
+
+        private static bool IsTrackedGame(Process process, List<GameEntry> tracked)
+        {
+            foreach (var entry in tracked)
+            {
+                if (entry.Pid != process.Id) continue;
+                if (entry.StartedUtcTicks == 0) return true;
+                try
+                {
+                    if (Math.Abs(process.StartTime.ToUniversalTime().Ticks - entry.StartedUtcTicks) <= TimeSpan.FromSeconds(5).Ticks)
+                        return true;
+                }
+                catch { return true; }
+            }
+            return false;
+        }
+
+        private static bool FromKittyInstall(Process process)
+        {
+            if (!Paths.Initialized || string.IsNullOrEmpty(Paths.Versions)) return false;
+            string? image = ImagePath(process.Id);
+            if (string.IsNullOrEmpty(image)) return false;
+            string root = Path.GetFullPath(Paths.Versions).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return Path.GetFullPath(image).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static List<GameEntry> TrackedGames()
+        {
+            var games = new List<GameEntry>();
+            try
+            {
+                if (!Directory.Exists(GamesDir)) return games;
+                foreach (string file in Directory.GetFiles(GamesDir, "*.json"))
+                {
+                    try
+                    {
+                        var entry = JsonSerializer.Deserialize<GameEntry>(File.ReadAllText(file));
+                        if (entry != null) games.Add(entry);
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return games;
+        }
+
+        private static void KillGames()
+        {
+            var tracked = TrackedGames();
+            var killed = new List<Process>();
+            foreach (string name in GameNames)
+            {
+                Process[] processes;
+                try { processes = Process.GetProcessesByName(name); }
+                catch { continue; }
+                foreach (var process in processes)
+                {
+                    bool ours = false;
+                    try { ours = IsTrackedGame(process, tracked) || FromKittyInstall(process); } catch { }
+                    if (!ours) { process.Dispose(); continue; }
+                    try
+                    {
+                        if (!process.HasExited) process.Kill(true);
+                        killed.Add(process);
+                    }
+                    catch { process.Dispose(); }
+                }
+            }
+            foreach (var process in killed)
+            {
+                try { process.WaitForExit(3000); } catch { }
+                process.Dispose();
+            }
+            try
+            {
+                if (Directory.Exists(GamesDir))
+                    foreach (string file in Directory.GetFiles(GamesDir, "*.json"))
+                        try { File.Delete(file); } catch { }
+            }
+            catch { }
+        }
+
+        private static void KillBackground()
+        {
+            foreach (var entry in Entries())
+            {
+                if (entry.Pid == Environment.ProcessId) continue;
+                if (entry.Role is not ("watcher" or "holder" or "bootstrapper" or "backgroundupdater" or "quiet")) continue;
+                var process = Alive(entry);
+                if (process == null)
+                {
+                    try { File.Delete(Path.Combine(Dir, entry.Pid + ".json")); } catch { }
+                    continue;
+                }
+                Kill(entry, process);
+                try { process.WaitForExit(3000); } catch { }
+                process.Dispose();
+            }
+        }
+
+        public static void CloseAll()
+        {
+            try { KittyMultiInstance.Stop(); } catch { }
+            try { KillGames(); } catch { }
+            try { KillBackground(); } catch { }
+            Cleanup(false);
         }
     }
 }
