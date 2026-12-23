@@ -73,7 +73,7 @@
                     </Grid>
                 </MenuItem.Header>
             </MenuItem>
-            <MenuItem Click="CloseRobloxMenuItem_Click">
+            <MenuItem Click="CloseKittyMenuItem_Click">
                 <MenuItem.Header>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -81,7 +81,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <ui:SymbolIcon Grid.Column="0" Symbol="WindowHeaderHorizontalOff20"/>
-                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="4,0,0,0" Text="{x:Static resources:Strings.ContextMenu_CloseRoblox}" />
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="4,0,0,0" Text="close kitty" />
                     </Grid>
                 </MenuItem.Header>
             </MenuItem>

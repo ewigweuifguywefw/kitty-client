@@ -67,7 +67,7 @@ namespace Bloxstrap.Kitty
                         if (!owned)
                             continue;
                     }
-                    bool needed = KittyLifecycle.RobloxRunning() || KittyLifecycle.OtherKittyRunning();
+                    bool needed = KittyInstances.Any() || KittyLifecycle.OtherKittyRunning();
                     if (needed)
                     {
                         idleSince = null;

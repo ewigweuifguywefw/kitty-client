@@ -116,19 +116,7 @@ namespace Bloxstrap.UI.Elements.ContextMenu
                 Utilities.ShellExecute(location);
         }
 
-        private void CloseRobloxMenuItem_Click(object sender, RoutedEventArgs e)
-        {
-            MessageBoxResult result = Frontend.ShowMessageBox(
-                Strings.ContextMenu_CloseRobloxMessage,
-                MessageBoxImage.Warning,
-                MessageBoxButton.YesNo
-            );
-
-            if (result != MessageBoxResult.Yes)
-                return;
-
-            _watcher.KillRobloxProcess();
-        }
+        private async void CloseKittyMenuItem_Click(object sender, RoutedEventArgs e) => await Task.Run(_watcher.CloseKitty);
 
         private void JoinLastServerMenuItem_Click(object sender, RoutedEventArgs e)
         {

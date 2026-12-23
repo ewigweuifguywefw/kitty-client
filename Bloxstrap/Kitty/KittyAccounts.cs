@@ -294,12 +294,16 @@ namespace Bloxstrap.Kitty
             string uri = $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{now}+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us+channel:";
             try
             {
-                Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+                var startInfo = new ProcessStartInfo(Paths.Application) { UseShellExecute = false };
+                startInfo.ArgumentList.Add("-player");
+                startInfo.ArgumentList.Add(uri);
+                KittyInstances.ApplyOwner(startInfo);
+                Process.Start(startInfo);
                 return true;
             }
             catch (Exception ex)
             {
-                LastLaunchError = "could not open roblox: " + ex.Message;
+                LastLaunchError = "could not open game: " + ex.Message;
                 return false;
             }
         }

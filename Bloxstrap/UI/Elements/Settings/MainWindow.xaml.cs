@@ -27,6 +27,8 @@ namespace Bloxstrap.UI.Elements.Settings
             
             InitializeComponent();
 
+            Kitty.KittyInstances.OwnsLaunches = true;
+
             App.Logger.WriteLine("MainWindow", "Initializing settings window");
 
             if (showAlreadyRunningWarning)
@@ -103,7 +105,10 @@ namespace Bloxstrap.UI.Elements.Settings
             if (App.LaunchSettings.TestModeFlag.Active)
                 LaunchHandler.LaunchRoblox(LaunchMode.Player);
             else
+            {
+                Kitty.KittyInstances.KillOwned();
                 App.SoftTerminate();
+            }
         }
     }
 }

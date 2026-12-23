@@ -74,7 +74,7 @@ namespace Bloxstrap.Kitty
             var entries = Entries();
             foreach (var entry in entries)
             {
-                if (entry.Pid == Environment.ProcessId || entry.Role == "holder") continue;
+                if (entry.Pid == Environment.ProcessId || entry.Role is "holder" or "backgroundupdater") continue;
                 var alive = Alive(entry);
                 if (alive != null) { alive.Dispose(); return true; }
             }
@@ -138,7 +138,7 @@ namespace Bloxstrap.Kitty
         {
             try
             {
-                bool roblox = RobloxRunning();
+                bool roblox = KittyInstances.Any();
                 var entries = Entries();
                 var alive = new List<(Entry Entry, Process Process)>();
                 foreach (var entry in entries)
@@ -168,7 +168,7 @@ namespace Bloxstrap.Kitty
                         Kill(entry, process);
                         continue;
                     }
-                    if (entry.Role is not ("backgroundupdater") && age > 120)
+                    if (entry.Role is not ("backgroundupdater" or "watcher" or "holder") && age > 120)
                     {
                         bool visible = false;
                         try { visible = process.MainWindowHandle != IntPtr.Zero && !string.IsNullOrWhiteSpace(process.MainWindowTitle); } catch { }
@@ -190,6 +190,22 @@ namespace Bloxstrap.Kitty
             catch { }
         }
 
+        public static void CloseOthers()
+        {
+            foreach (var entry in Entries())
+            {
+                if (entry.Pid == Environment.ProcessId || entry.Role is "backgroundupdater" or "uninstaller" or "upgrade") continue;
+                using var process = Alive(entry);
+                if (process == null) continue;
+                if (entry.Role is "settings" or "menu")
+                {
+                    try { process.CloseMainWindow(); } catch { }
+                }
+                else Kill(entry, process);
+            }
+            try { Utilities.KillBackgroundUpdater(); } catch { }
+        }
+
         public static void Cleanup(bool stopHolderIfIdle = true)
         {
             try { KittyOverlay.SetEnabled(false); } catch { }
@@ -197,8 +213,9 @@ namespace Bloxstrap.Kitty
             try { KittyOptimization.StopProcessWatcher(); } catch { }
             try { KittyAccounts.StopZenListener(); } catch { }
             try { KittyLoading.Close(); } catch { }
-            if (stopHolderIfIdle && !RobloxRunning())
+            if (stopHolderIfIdle && !KittyInstances.Any() && !OtherKittyRunning())
             {
+                try { Utilities.KillBackgroundUpdater(); } catch { }
                 try { KittyMultiInstance.Stop(); } catch { }
             }
             Unregister();

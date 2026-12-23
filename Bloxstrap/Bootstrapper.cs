@@ -560,6 +560,9 @@ namespace Bloxstrap
         {
             const string LOG_IDENT = "Bootstrapper::StartRoblox";
 
+            if (KittyInstances.OwnerGone())
+                return;
+
             SetStatus(Strings.Bootstrapper_Status_Starting);
 
             var startInfo = new ProcessStartInfo()
@@ -611,6 +614,8 @@ namespace Bloxstrap
             {
                 using var process = Process.Start(startInfo)!;
                 _appPid = process.Id;
+                if (_launchMode == LaunchMode.Player)
+                    KittyInstances.Record(_appPid);
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
@@ -627,6 +632,12 @@ namespace Bloxstrap
             App.Logger.WriteLine(LOG_IDENT, $"Started Roblox (PID {_appPid}), waiting for log file");
 
             logCreatedEvent.WaitOne(TimeSpan.FromSeconds(15));
+
+            if (KittyInstances.OwnerGone())
+            {
+                KittyInstances.Kill(_appPid, "owner closed");
+                return;
+            }
 
             if (String.IsNullOrEmpty(logFileName))
             {

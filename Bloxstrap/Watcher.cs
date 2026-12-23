@@ -71,7 +71,14 @@ namespace Bloxstrap
             _notifyIcon = new(this);
         }
 
-        public void KillRobloxProcess() => CloseProcess(_watcherData!.ProcessId, true);
+        private volatile bool _closing;
+
+        public void CloseKitty()
+        {
+            Kitty.KittyInstances.KillAll();
+            Kitty.KittyLifecycle.CloseOthers();
+            _closing = true;
+        }
 
         public void CloseProcess(int pid, bool force = false)
         {
@@ -109,10 +116,9 @@ namespace Bloxstrap
             ActivityWatcher?.Start();
 
             int missingChecks = 0;
-            while (missingChecks < 3)
+            while (!_closing && missingChecks < 3)
             {
-                bool trackedAlive = Utilities.GetProcessesSafe().Any(x => x.Id == _watcherData.ProcessId);
-                if (trackedAlive || Kitty.KittyLifecycle.RobloxRunning())
+                if (Kitty.KittyInstances.Sweep())
                     missingChecks = 0;
                 else
                     missingChecks++;
