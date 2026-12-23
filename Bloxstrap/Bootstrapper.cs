@@ -639,6 +639,8 @@ namespace Bloxstrap
             else
             {
                 App.Logger.WriteLine(LOG_IDENT, $"Got log file as {logFileName}");
+                if (!IsStudioLaunch)
+                    Kitty.KittyLifecycle.TrackGameLog(_appPid, logFileName);
             }
 
             _mutex?.ReleaseAsync();

@@ -21,7 +21,7 @@ namespace Bloxstrap
 #endif
         public const string ProjectOwner = "bless";
         public const string ProjectRepository = "ewigweuifguywefw/kitty-client";
-        public const long KittyBuildStamp = 2026122301;
+        public const long KittyBuildStamp = 2026122302;
 
         public const string RobloxPlayerAppName = "RobloxPlayerBeta";
         public const string RobloxStudioAppName = "RobloxStudioBeta";
@@ -278,7 +278,8 @@ namespace Bloxstrap
             // menu/bootstrapper processes die after launch, retry hands over
             if (!backgroundLaunch)
             {
-                try { Kitty.KittyOverlay.SetEnabled(true); } catch { }
+                if (Kitty.KittyLifecycle.RoleFor(e.Args) is "menu" or "settings" or "watcher")
+                    try { Kitty.KittyOverlay.SetEnabled(true); } catch { }
                 Task.Run(() =>
                 {
                     try { Kitty.KittyTitle.Start(); } catch { }

@@ -17,6 +17,25 @@
         </Border>
         <Border BorderBrush="#2A2A32" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,8">
             <StackPanel>
+                <TextBlock Text="servers" FontSize="15" Margin="0,0,0,8" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:TextBox x:Name="PlaceInput" Grid.Column="0" PlaceholderText="game link or place id" />
+                    <ComboBox x:Name="ServerAccountPicker" Grid.Column="1" Width="170" Margin="8,0,0,0" Padding="10,5,10,5" />
+                    <ui:Button x:Name="FindServersButton" Grid.Column="2" Content="find" Margin="8,0,0,0" />
+                </Grid>
+                <TextBlock x:Name="ServersStatus" Margin="0,8,0,6" Opacity="0.75" TextWrapping="Wrap" />
+                <StackPanel x:Name="ServersList" />
+                <TextBlock Text="favorites" FontSize="15" Margin="0,12,0,8" />
+                <StackPanel x:Name="FavoritesList" />
+            </StackPanel>
+        </Border>
+        <Border BorderBrush="#2A2A32" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,8">
+            <StackPanel>
                 <TextBlock Text="tools" FontSize="15" Margin="0,0,0,8" />
                 <TextBlock Text="sandbox, alts, 2fa, customize" Opacity="0.75" Margin="0,0,0,8" />
                 <ui:Button x:Name="OpenToolsButton" Content="open tools" />

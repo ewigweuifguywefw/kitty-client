@@ -52,7 +52,6 @@ namespace Bloxstrap.Kitty
 
         private static HookProc? _proc;
         private static IntPtr _hook = IntPtr.Zero;
-        private static bool _spaceHeld;
         private static bool _tabHeld;
         private static bool _escapeHeld;
         private static KittyOverlayWindow? _window;
@@ -142,6 +141,9 @@ namespace Bloxstrap.Kitty
             ready.Wait(2000);
         }
 
+        private static bool _spaceDown;
+        private static bool _tabSwallowed;
+
         private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
         {
             if (nCode >= 0)
@@ -152,23 +154,50 @@ namespace Bloxstrap.Kitty
                 bool up = msg == WM_KEYUP || msg == WM_SYSKEYUP;
 
                 if (vk == VK_SPACE)
-                    _spaceHeld = down && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0;
-
-                if (vk == VK_TAB && up)
-                    _tabHeld = false;
-
-                if (vk == VK_TAB && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0 && down)
                 {
-                    if (!_tabHeld && OverlayAllowed() && (_desiredOpen || ForegroundMode() != null))
-                        Application.Current?.Dispatcher.BeginInvoke(Toggle);
-                    _tabHeld = true;
-                    return (IntPtr)1;
+                    if (down) _spaceDown = true;
+                    else if (up) _spaceDown = false;
+                }
+
+                if (vk == VK_TAB)
+                {
+                    if (up)
+                    {
+                        _tabHeld = false;
+                        if (_tabSwallowed)
+                        {
+                            _tabSwallowed = false;
+                            return (IntPtr)1;
+                        }
+                    }
+                    else if (down)
+                    {
+                        if (_tabSwallowed)
+                            return (IntPtr)1;
+                        if (!_tabHeld && _spaceDown && OverlayAllowed())
+                        {
+                            IntPtr fg = GetForegroundWindow();
+                            if (_desiredOpen || GameWindow(fg))
+                            {
+                                _tabHeld = true;
+                                _tabSwallowed = true;
+                                Application.Current?.Dispatcher.BeginInvoke(() => Toggle(fg));
+                                return (IntPtr)1;
+                            }
+                        }
+                        _tabHeld = true;
+                    }
                 }
 
                 if (vk == VK_ESCAPE && up)
-                    _escapeHeld = false;
-
-                if (vk == VK_ESCAPE && down && _desiredOpen)
+                {
+                    if (_escapeHeld)
+                    {
+                        _escapeHeld = false;
+                        return (IntPtr)1;
+                    }
+                }
+                else if (vk == VK_ESCAPE && down && _desiredOpen && OverlayFocused())
                 {
                     if (!_escapeHeld)
                         Application.Current?.Dispatcher.BeginInvoke(Hide);
@@ -199,54 +228,86 @@ namespace Bloxstrap.Kitty
             catch { return _allowedCache = true; }
         }
 
-        public static string? ForegroundMode()
+        [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out NativeRect rect);
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect { public int Left; public int Top; public int Right; public int Bottom; }
+
+        private static readonly string[] GameProcessNames = { "RobloxPlayerBeta", "RobloxPlayer", "RobloxApp", "Roblox" };
+        private static IntPtr _attached = IntPtr.Zero;
+        private static int _attachedPid;
+        private static IntPtr _overlayHandle = IntPtr.Zero;
+        private static Point? _offset;
+
+        public static int AttachedPid => _attachedPid;
+
+        private static bool GameWindow(IntPtr hWnd)
         {
+            if (hWnd == IntPtr.Zero) return false;
             try
             {
-                IntPtr hWnd = GetForegroundWindow();
-                if (hWnd == IntPtr.Zero) return null;
                 GetWindowThreadProcessId(hWnd, out uint pid);
-                if ((int)pid == Environment.ProcessId)
-                    return _window?.Mode ?? "menu";
+                if (pid == 0 || (int)pid == Environment.ProcessId) return false;
                 using var process = Process.GetProcessById((int)pid);
                 string name = process.ProcessName;
-                if (name.StartsWith("kitty", StringComparison.OrdinalIgnoreCase))
-                    return _window?.Mode ?? "menu";
+                if (GameProcessNames.Any(n => n.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                    return true;
                 if (name.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
                 {
                     var frameTitle = new System.Text.StringBuilder(256);
                     GetWindowText(hWnd, frameTitle, frameTitle.Capacity);
                     string t = frameTitle.ToString();
-                    string? originalFrame = t == "kitty" ? KittyTitle.OriginalTitle(hWnd) : t;
-                    if (originalFrame == "Roblox" || string.IsNullOrEmpty(originalFrame))
-                        return KittyLifecycle.RobloxRunning() ? "menu" : null;
-                    return KittyLifecycle.RobloxRunning() ? "game" : null;
+                    string? original = t == "kitty" ? KittyTitle.OriginalTitle(hWnd) : t;
+                    return original == "Roblox" && KittyLifecycle.RobloxRunning();
                 }
-                if (name.Equals("RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase)
-                    || name.Equals("RobloxPlayer", StringComparison.OrdinalIgnoreCase)
-                    || name.Equals("RobloxStudioBeta", StringComparison.OrdinalIgnoreCase))
-                    return "game";
-                if (name.Equals("Roblox", StringComparison.OrdinalIgnoreCase)
-                    || name.Equals("RobloxApp", StringComparison.OrdinalIgnoreCase))
-                    return "menu";
-                return null;
             }
-            catch { return null; }
+            catch { }
+            return false;
         }
 
-        public static void Toggle()
+        private static bool OverlayFocused()
+        {
+            IntPtr fg = GetForegroundWindow();
+            return fg != IntPtr.Zero && (fg == _overlayHandle || fg == _attached);
+        }
+
+        private static int PidOf(IntPtr hWnd)
+        {
+            GetWindowThreadProcessId(hWnd, out uint pid);
+            return (int)pid;
+        }
+
+        public static string ModeFor(int pid)
+        {
+            try
+            {
+                var session = KittyServers.CurrentSession(KittyLifecycle.GameLogFor(pid));
+                return session?.InGame == true ? "game" : "menu";
+            }
+            catch { return "menu"; }
+        }
+
+        public static void Toggle() => Toggle(GetForegroundWindow());
+
+        public static void Toggle(IntPtr target)
         {
             if (_desiredOpen)
             {
-                _desiredOpen = false;
                 Hide();
+                return;
             }
-            else
-            {
-                _desiredOpen = true;
-                Show(ForegroundMode() ?? "menu");
-                _focusTimer ??= new Timer(_ => CheckFocus(), null, 1000, 1000);
-            }
+            if (!GameWindow(target))
+                return;
+            if (_attached != target)
+                _offset = null;
+            _attached = target;
+            _attachedPid = PidOf(target);
+            string mode = ModeFor(_attachedPid);
+            Show(mode);
         }
 
         private static void CheckFocus()
@@ -254,21 +315,71 @@ namespace Bloxstrap.Kitty
             try
             {
                 if (!_desiredOpen || _window == null) return;
-                string? mode = ForegroundMode();
-                Application.Current?.Dispatcher.BeginInvoke(() =>
-                {
-                    if (!_desiredOpen || _window == null) return;
-                    if (mode == null)
-                    {
-                        if (_window.IsVisible) _window.Hide();
-                    }
-                    else if (!_window.IsVisible)
-                    {
-                        _window.Show();
-                    }
-                });
+                Application.Current?.Dispatcher.BeginInvoke(Follow);
             }
             catch { }
+        }
+
+        private static void Follow()
+        {
+            if (!_desiredOpen || _window == null) return;
+            if (_attached == IntPtr.Zero) return;
+            if (!IsWindow(_attached))
+            {
+                _attached = IntPtr.Zero;
+                _attachedPid = 0;
+                Hide();
+                return;
+            }
+            IntPtr fg = GetForegroundWindow();
+            bool show = !IsIconic(_attached) && (fg == _attached || (fg != IntPtr.Zero && fg == _overlayHandle));
+            if (!show)
+            {
+                if (_window.IsVisible) _window.Hide();
+                return;
+            }
+            Place();
+            if (!_window.IsVisible)
+            {
+                _window.Topmost = true;
+                _window.Show();
+            }
+        }
+
+        private static void Place()
+        {
+            if (_window == null || _attached == IntPtr.Zero || !GetWindowRect(_attached, out var rect)) return;
+            var source = PresentationSource.FromVisual(_window);
+            double sx = source?.CompositionTarget?.TransformFromDevice.M11 ?? 1;
+            double sy = source?.CompositionTarget?.TransformFromDevice.M22 ?? 1;
+            double left = rect.Left * sx, top = rect.Top * sy;
+            double width = (rect.Right - rect.Left) * sx, height = (rect.Bottom - rect.Top) * sy;
+            if (width < 200 || height < 200) return;
+            _window.Height = Math.Min(_window.Height, Math.Max(_window.MinHeight, height - 24));
+            _window.Width = Math.Min(_window.Width, Math.Max(_window.MinWidth, width - 24));
+            _offset ??= new Point(width - _window.Width - 16, Math.Max(12, (height - _window.Height) / 2));
+            double x = left + Math.Clamp(_offset.Value.X, 0, Math.Max(0, width - _window.Width));
+            double y = top + Math.Clamp(_offset.Value.Y, 0, Math.Max(0, height - _window.Height));
+            _placing = true;
+            if (Math.Abs(_window.Left - x) > 0.5) _window.Left = x;
+            if (Math.Abs(_window.Top - y) > 0.5) _window.Top = y;
+            _placing = false;
+        }
+
+        private static bool _placing;
+
+        internal static void Moved(KittyOverlayWindow window)
+        {
+            if (_placing || window != _window || _attached == IntPtr.Zero || !GetWindowRect(_attached, out var rect)) return;
+            var source = PresentationSource.FromVisual(window);
+            double sx = source?.CompositionTarget?.TransformFromDevice.M11 ?? 1;
+            double sy = source?.CompositionTarget?.TransformFromDevice.M22 ?? 1;
+            _offset = new Point(window.Left - rect.Left * sx, window.Top - rect.Top * sy);
+        }
+
+        internal static void Handle(KittyOverlayWindow window, IntPtr handle)
+        {
+            if (window == _window) _overlayHandle = handle;
         }
 
         public static void Show() => Show("game");
@@ -276,6 +387,13 @@ namespace Bloxstrap.Kitty
         public static void Show(string mode)
         {
             try { ShowInner(mode); } catch { }
+        }
+
+        public static void ShowTools(string mode)
+        {
+            _attached = IntPtr.Zero;
+            _attachedPid = 0;
+            Show(mode);
         }
 
         private static void ShowInner(string mode)
@@ -287,8 +405,10 @@ namespace Bloxstrap.Kitty
             }
             _window ??= new KittyOverlayWindow(mode);
             _desiredOpen = true;
-            _focusTimer ??= new Timer(_ => CheckFocus(), null, 1000, 1000);
+            _window.Topmost = _attached != IntPtr.Zero;
+            _focusTimer ??= new Timer(_ => CheckFocus(), null, 250, 250);
             _window.Show();
+            Place();
             _window.Activate();
             _window.Focus();
         }
@@ -313,7 +433,47 @@ namespace Bloxstrap.Kitty
             {
                 _window = null;
                 _desiredOpen = false;
+                _overlayHandle = IntPtr.Zero;
             }
+        }
+
+        private static readonly SemaphoreSlim _statsGate = new(1, 1);
+        private static string _statsPing = "";
+        private static DateTime _statsAt = DateTime.MinValue;
+
+        public static async Task<(string Ping, string Session)> Stats()
+        {
+            int pid = _attachedPid;
+            if (pid == 0) return ("", "");
+            KittyLogSession? session;
+            try { session = KittyServers.CurrentSession(KittyLifecycle.GameLogFor(pid)); }
+            catch { session = null; }
+            if (session == null || !session.InGame) return ("", "in menu");
+            DateTime since = session.FirstJoinedUtc != DateTime.MinValue ? session.FirstJoinedUtc : session.JoinedUtc;
+            string time = "";
+            if (since != DateTime.MinValue)
+            {
+                var span = DateTime.UtcNow - since;
+                if (span < TimeSpan.Zero) span = TimeSpan.Zero;
+                time = span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss") : span.ToString(@"m\:ss");
+            }
+            if (DateTime.UtcNow - _statsAt > TimeSpan.FromSeconds(2) && await _statsGate.WaitAsync(0))
+            {
+                try
+                {
+                    int? ms = await KittyServers.IcmpPing(session.Address);
+                    if (ms == null)
+                    {
+                        var account = KittyAccounts.All().FirstOrDefault(a => a.Id == session.UserId) ?? KittyAccounts.Current();
+                        ms = await KittyServers.ServerPing(session.PlaceId, session.JobId, account?.Cookie ?? "");
+                    }
+                    _statsPing = ms == null ? "" : ms + " ms";
+                    _statsAt = DateTime.UtcNow;
+                }
+                catch { }
+                finally { _statsGate.Release(); }
+            }
+            return (_statsPing, time);
         }
     }
 
@@ -321,6 +481,57 @@ namespace Bloxstrap.Kitty
     {
         public string Mode { get; }
         private readonly WebView2 _web = new();
+        private readonly System.Windows.Threading.DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+        private readonly Chip _pingChip = new();
+        private readonly Chip _timeChip = new();
+        private bool _refreshing;
+
+        private sealed class Chip
+        {
+            public Border Box { get; }
+            private readonly TextBlock _text;
+
+            public Chip()
+            {
+                _text = new TextBlock
+                {
+                    Foreground = new SolidColorBrush(Color.FromRgb(0xf2, 0xe9, 0xee)),
+                    FontSize = 11,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Box = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromRgb(0x1d, 0x1a, 0x20)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 0xff, 0x8f, 0xab)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(999),
+                    Padding = new Thickness(8, 2, 8, 2),
+                    Margin = new Thickness(4, 0, 0, 0),
+                    Child = _text,
+                    Visibility = Visibility.Collapsed
+                };
+            }
+
+            public void Set(string text)
+            {
+                _text.Text = text;
+                Box.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+            }
+        }
+
+        private async Task RefreshStats()
+        {
+            if (_refreshing) return;
+            _refreshing = true;
+            try
+            {
+                var (ping, session) = await Task.Run(() => KittyOverlay.Stats());
+                _pingChip.Set(string.IsNullOrEmpty(ping) ? "" : "ping " + ping);
+                _timeChip.Set(session);
+            }
+            catch { }
+            finally { _refreshing = false; }
+        }
 
         public KittyOverlayWindow(string mode = "game")
         {
@@ -381,8 +592,18 @@ namespace Bloxstrap.Kitty
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(10, 5, 0, 0)
             };
+            var stats = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 40, 0)
+            };
+            stats.Children.Add(_pingChip.Box);
+            stats.Children.Add(_timeChip.Box);
             headerGrid.Children.Add(logo);
             headerGrid.Children.Add(title);
+            headerGrid.Children.Add(stats);
             headerGrid.Children.Add(close);
             header.Child = headerGrid;
             header.MouseLeftButtonDown += (_, e) =>
@@ -406,7 +627,19 @@ namespace Bloxstrap.Kitty
                     KittyOverlay.Hide();
                 }
             };
-            Closed += (_, _) => KittyOverlay.WindowClosed(this);
+            Closed += (_, _) =>
+            {
+                _statsTimer.Stop();
+                KittyOverlay.WindowClosed(this);
+            };
+            SourceInitialized += (_, _) => KittyOverlay.Handle(this, new WindowInteropHelper(this).Handle);
+            LocationChanged += (_, _) => KittyOverlay.Moved(this);
+            _statsTimer.Tick += async (_, _) => await RefreshStats();
+            IsVisibleChanged += (_, _) =>
+            {
+                if (IsVisible) { _statsTimer.Start(); _ = RefreshStats(); }
+                else _statsTimer.Stop();
+            };
         }
 
         private async Task InitWeb()

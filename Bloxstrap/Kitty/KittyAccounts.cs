@@ -252,14 +252,14 @@ namespace Bloxstrap.Kitty
                 }
                 LastLaunchError = (int)res.StatusCode == 401 || (int)res.StatusCode == 403
                     ? "session dead, log in again"
-                    : "roblox ticket failed (" + (int)res.StatusCode + ")";
+                    : "launch ticket failed (" + (int)res.StatusCode + ")";
                 return null;
             }
-            LastLaunchError = "roblox ticket failed, try again";
+            LastLaunchError = "launch ticket failed, try again";
             return null;
         }
 
-        public static async Task<bool> Launch(KittyAccount account)
+        public static async Task<bool> Launch(KittyAccount account, Func<long, string>? placeLauncher = null)
         {
             LastLaunchError = "";
             if (string.IsNullOrEmpty(account.Cookie))
@@ -283,7 +283,7 @@ namespace Bloxstrap.Kitty
             if (string.IsNullOrEmpty(ticket))
             {
                 if (string.IsNullOrEmpty(LastLaunchError))
-                    LastLaunchError = "roblox ticket failed, try again";
+                    LastLaunchError = "launch ticket failed, try again";
                 return false;
             }
             if (App.Settings.Prop.MultiInstance) KittyMultiInstance.Start();
@@ -291,7 +291,9 @@ namespace Bloxstrap.Kitty
             SetCurrent(account.Id);
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             long tracker = RandomNumberGenerator.GetInt32(10000000, 200000000);
-            string uri = $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{now}+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us+channel:";
+            string uri = placeLauncher == null
+                ? $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{now}+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us+channel:"
+                : $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{now}+placelauncherurl:{Uri.EscapeDataString(placeLauncher(tracker))}+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us+channel:";
             try
             {
                 Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
@@ -299,7 +301,7 @@ namespace Bloxstrap.Kitty
             }
             catch (Exception ex)
             {
-                LastLaunchError = "could not open roblox: " + ex.Message;
+                LastLaunchError = "could not open the game: " + ex.Message;
                 return false;
             }
         }

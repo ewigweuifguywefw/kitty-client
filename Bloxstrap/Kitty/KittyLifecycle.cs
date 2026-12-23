@@ -20,6 +20,7 @@ namespace Bloxstrap.Kitty
         {
             public int Pid { get; set; }
             public long StartedUtcTicks { get; set; }
+            public string LogFile { get; set; } = "";
         }
 
         private static readonly string[] GameNames = { "RobloxPlayerBeta", "RobloxPlayer", "RobloxApp", "Roblox", "RobloxCrashHandler" };
@@ -187,7 +188,7 @@ namespace Bloxstrap.Kitty
                         Kill(entry, process);
                         continue;
                     }
-                    if (entry.Role is not ("backgroundupdater") && age > 120)
+                    if (entry.Role is not ("backgroundupdater" or "watcher" or "holder") && age > 120)
                     {
                         bool visible = false;
                         try { visible = process.MainWindowHandle != IntPtr.Zero && !string.IsNullOrWhiteSpace(process.MainWindowTitle); } catch { }
@@ -239,6 +240,26 @@ namespace Bloxstrap.Kitty
                     JsonSerializer.Serialize(new GameEntry { Pid = pid, StartedUtcTicks = started }));
             }
             catch { }
+        }
+
+        public static void TrackGameLog(int pid, string logFile)
+        {
+            try
+            {
+                string file = Path.Combine(GamesDir, pid + ".json");
+                var entry = File.Exists(file) ? JsonSerializer.Deserialize<GameEntry>(File.ReadAllText(file)) : null;
+                entry ??= new GameEntry { Pid = pid };
+                entry.LogFile = logFile;
+                Directory.CreateDirectory(GamesDir);
+                File.WriteAllText(file, JsonSerializer.Serialize(entry));
+            }
+            catch { }
+        }
+
+        public static string? GameLogFor(int pid)
+        {
+            var entry = TrackedGames().FirstOrDefault(g => g.Pid == pid);
+            return string.IsNullOrEmpty(entry?.LogFile) ? null : entry.LogFile;
         }
 
         private static string? ImagePath(int pid)
